@@ -68,7 +68,7 @@ object NotificationHelper {
         )
 
         return NotificationCompat.Builder(context, CHANNEL_TIMER)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_m6)
             .setContentTitle(title)
             .setContentText(content)
             .setOngoing(true)
@@ -107,7 +107,7 @@ object NotificationHelper {
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_m6)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
