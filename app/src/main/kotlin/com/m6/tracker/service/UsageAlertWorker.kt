@@ -22,10 +22,12 @@ class UsageAlertWorker(
         val todayLog = app.repository.ensureTodayAndRollover(now)
 
         if (app.screenTimeTracker.hasUsageAccessPermission()) {
-            val usedMinutes = app.screenTimeTracker.getTodayScreenTimeMinutes(now)
-            app.repository.updateTodayScreenTime(usedMinutes, now)
-
+            val rawMinutes = app.screenTimeTracker.getTodayScreenTimeMinutes(now)
+            app.repository.updateTodayScreenTime(rawMinutes, now)
             val state = app.repository.activeTimerState.first()
+            val offset = if (state.screenTimeOffsetDate == todayLog.logicalDate) state.screenTimeOffsetMinutes else 0
+            val usedMinutes = (rawMinutes + offset).coerceAtLeast(0)
+
             if (usedMinutes >= RolloverEngine.SCREEN_TIME_LIMIT_MINUTES &&
                 state.screenAlert2h30SentDate != todayLog.logicalDate
             ) {

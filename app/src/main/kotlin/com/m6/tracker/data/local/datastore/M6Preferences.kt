@@ -32,6 +32,8 @@ data class ActiveTimerState(
     val sleepStartMillis: Long = 0L,
     val screenAlert2hSentDate: String = "",
     val screenAlert2h30SentDate: String = "",
+    val screenTimeOffsetDate: String = "",
+    val screenTimeOffsetMinutes: Int = 0,
     val reduceMotionOverride: Boolean = false
 )
 
@@ -58,6 +60,8 @@ class M6Preferences(private val context: Context) {
 
         val SCREEN_ALERT_2H_SENT_DATE = stringPreferencesKey("screen_alert_2h_sent_date")
         val SCREEN_ALERT_2H30_SENT_DATE = stringPreferencesKey("screen_alert_2h30_sent_date")
+        val SCREEN_TIME_OFFSET_DATE = stringPreferencesKey("screen_time_offset_date")
+        val SCREEN_TIME_OFFSET_MINUTES = intPreferencesKey("screen_time_offset_minutes")
         val REDUCE_MOTION_OVERRIDE = booleanPreferencesKey("reduce_motion_override")
     }
 
@@ -79,6 +83,8 @@ class M6Preferences(private val context: Context) {
             sleepStartMillis = prefs[Keys.SLEEP_START_MILLIS] ?: 0L,
             screenAlert2hSentDate = prefs[Keys.SCREEN_ALERT_2H_SENT_DATE] ?: "",
             screenAlert2h30SentDate = prefs[Keys.SCREEN_ALERT_2H30_SENT_DATE] ?: "",
+            screenTimeOffsetDate = prefs[Keys.SCREEN_TIME_OFFSET_DATE] ?: "",
+            screenTimeOffsetMinutes = prefs[Keys.SCREEN_TIME_OFFSET_MINUTES] ?: 0,
             reduceMotionOverride = prefs[Keys.REDUCE_MOTION_OVERRIDE] ?: false
         )
     }
@@ -189,6 +195,13 @@ class M6Preferences(private val context: Context) {
     suspend fun markScreenAlert2h30Sent(logicalDate: String) {
         context.m6DataStore.edit { prefs ->
             prefs[Keys.SCREEN_ALERT_2H30_SENT_DATE] = logicalDate
+        }
+    }
+
+    suspend fun setScreenTimeOffset(logicalDate: String, offsetMinutes: Int) {
+        context.m6DataStore.edit { prefs ->
+            prefs[Keys.SCREEN_TIME_OFFSET_DATE] = logicalDate
+            prefs[Keys.SCREEN_TIME_OFFSET_MINUTES] = offsetMinutes
         }
     }
 

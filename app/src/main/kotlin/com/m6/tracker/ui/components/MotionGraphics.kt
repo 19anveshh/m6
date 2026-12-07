@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -33,20 +31,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.m6.tracker.ui.theme.M6Colors
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Obsidian Glass surface card matching the reference video's soft diagonal specular sheen.
- */
 @Composable
 fun ObsidianGlassCard(
     modifier: Modifier = Modifier,
@@ -60,7 +57,7 @@ fun ObsidianGlassCard(
     val baseModifier = if (onClick != null) {
         modifier
             .tactilePress(interaction, reduceMotion)
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
     } else {
         modifier
@@ -68,7 +65,7 @@ fun ObsidianGlassCard(
 
     Surface(
         color = Color.Transparent,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(22.dp),
         border = BorderStroke(
             width = 1.dp,
             color = if (isActive) M6Colors.HairlineStrong else M6Colors.Hairline
@@ -89,141 +86,143 @@ fun ObsidianGlassCard(
     }
 }
 
+@Composable
+private fun rememberLoopPhase(reduceMotion: Boolean, durationMillis: Int = 6000): Float {
+    val context = LocalContext.current
+    if (reduceMotion || isSystemReducedMotion(context)) return 0.4f
+    val inf = rememberInfiniteTransition(label = "loopPhase")
+    val value by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = durationMillis, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "phaseVal"
+    )
+    return value
+}
+
 /**
- * Sleek horizontal glowing-orb progress track from the Study hero card in the video.
+ * 3D Gyroscope wireframe rings + progress arc for Study Focus.
  */
 @Composable
-fun OrbProgressTrack(
+fun Study3DGyroStage(
     progress: Float,
+    isActive: Boolean,
     reduceMotion: Boolean,
-    modifier: Modifier = Modifier
+    content: @Composable BoxScope.() -> Unit
 ) {
-    val context = LocalContext.current
-    val skipMotion = reduceMotion || isSystemReducedMotion(context)
-    val clamped = progress.coerceIn(0.02f, 1f)
+    val phase = rememberLoopPhase(reduceMotion, durationMillis = if (isActive) 5200 else 11000)
     val animProgress by animateFloatAsState(
-        targetValue = clamped,
-        animationSpec = if (skipMotion) tween(0) else tween(320, easing = M6EaseOutExpo),
-        label = "orbProgress"
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = if (reduceMotion) tween(0) else tween(380, easing = M6EaseOutExpo),
+        label = "studyProg"
     )
 
-    Canvas(
-        modifier = modifier
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .height(16.dp)
+            .height(234.dp),
+        contentAlignment = Alignment.Center
     ) {
-        val midY = size.height / 2f
-        val trackWidth = size.width
-        val dotX = (trackWidth * animProgress).coerceIn(6.dp.toPx(), trackWidth - 6.dp.toPx())
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val rx = 96.dp.toPx()
 
-        // Base thin track
-        drawLine(
-            color = Color.White.copy(alpha = 0.16f),
-            start = Offset(0f, midY),
-            end = Offset(trackWidth, midY),
-            strokeWidth = 2.5.dp.toPx(),
-            cap = StrokeCap.Round
-        )
+            val ringConfigs = listOf(
+                Triple(0.38f, 0.7f, Color.White.copy(alpha = 0.24f)),
+                Triple(-0.62f, -0.55f, M6Colors.CyanAccent.copy(alpha = 0.28f))
+            )
+            ringConfigs.forEach { (tiltRad, speedMul, color) ->
+                val ry = abs(34.dp.toPx() * cos(phase * speedMul)) + 16.dp.toPx()
+                val tiltDeg = Math.toDegrees((tiltRad + sin(phase * 0.5f) * 0.14f).toDouble()).toFloat()
+                rotate(degrees = tiltDeg, pivot = Offset(cx, cy)) {
+                    drawOval(
+                        color = color,
+                        topLeft = Offset(cx - rx, cy - ry),
+                        size = Size(rx * 2f, ry * 2f),
+                        style = Stroke(width = 1.5.dp.toPx())
+                    )
+                }
+            }
 
-        // Active fill track
-        drawLine(
-            color = Color.White.copy(alpha = 0.85f),
-            start = Offset(0f, midY),
-            end = Offset(dotX, midY),
-            strokeWidth = 2.5.dp.toPx(),
-            cap = StrokeCap.Round
-        )
+            // Progress circle
+            val arcR = 76.dp.toPx()
+            drawCircle(
+                color = Color.White.copy(alpha = 0.08f),
+                radius = arcR,
+                center = Offset(cx, cy),
+                style = Stroke(width = 6.dp.toPx())
+            )
+            if (animProgress > 0.005f) {
+                drawArc(
+                    color = if (animProgress >= 1f) M6Colors.EmeraldMint else Color.White,
+                    startAngle = -90f,
+                    sweepAngle = 360f * animProgress,
+                    useCenter = false,
+                    topLeft = Offset(cx - arcR, cy - arcR),
+                    size = Size(arcR * 2f, arcR * 2f),
+                    style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
 
-        // Orb glow + core
-        drawCircle(
-            color = Color.White.copy(alpha = 0.25f),
-            radius = 9.dp.toPx(),
-            center = Offset(dotX, midY)
-        )
-        drawCircle(
-            color = Color.White,
-            radius = 4.5.dp.toPx(),
-            center = Offset(dotX, midY)
-        )
+            // Orbiting beacon
+            val bx = cx + cos(phase * 1.4f) * rx
+            val by = cy + sin(phase * 1.4f) * 34.dp.toPx()
+            drawCircle(color = Color.White, radius = 3.5.dp.toPx(), center = Offset(bx, by))
+        }
+        content()
     }
 }
 
 /**
- * 280-degree glowing circular arc matching the 2x2 Bento tiles and detail rings in the video.
+ * 3D Perspective Radar Rings + Live Step Cadence Bars for Dedicated Walk.
  */
 @Composable
-fun GlassArcRing(
-    progress: Float,
-    arcColor: Color,
-    isActive: Boolean,
+fun Walk3DRadarStage(
+    isWalking: Boolean,
     reduceMotion: Boolean,
-    size: Dp = 110.dp,
-    strokeWidth: Dp = 7.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val context = LocalContext.current
-    val skipMotion = reduceMotion || isSystemReducedMotion(context)
-    val clamped = progress.coerceIn(0f, 1f)
-    val animProgress by animateFloatAsState(
-        targetValue = clamped,
-        animationSpec = if (skipMotion) tween(0) else tween(380, easing = M6EaseOutExpo),
-        label = "glassArc"
-    )
+    val phase = rememberLoopPhase(reduceMotion, durationMillis = if (isWalking) 3200 else 8000)
 
-    val glowPulse = if (isActive && !skipMotion) {
-        val inf = rememberInfiniteTransition(label = "arcGlow")
-        inf.animateFloat(
-            initialValue = 0.18f,
-            targetValue = 0.42f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1100, easing = M6EaseOutExpo),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "arcGlowAlpha"
-        ).value
-    } else 0.18f
-
-    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(234.dp),
+        contentAlignment = Alignment.Center
+    ) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val strokePx = strokeWidth.toPx()
-            val pad = strokePx / 2f + 4.dp.toPx()
-            val arcSize = Size(this.size.width - pad * 2f, this.size.height - pad * 2f)
-            val topLeft = Offset(pad, pad)
-            val startDeg = 130f
-            val totalSweep = 280f
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val norm = phase / (2f * PI).toFloat()
 
-            // Track
-            drawArc(
-                color = Color.White.copy(alpha = 0.11f),
-                startAngle = startDeg,
-                sweepAngle = totalSweep,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-            )
-
-            val activeSweep = (totalSweep * animProgress).coerceAtLeast(if (animProgress > 0f) 4f else 0f)
-            if (activeSweep > 0f) {
-                // Soft bloom halo
-                drawArc(
-                    color = arcColor.copy(alpha = glowPulse),
-                    startAngle = startDeg,
-                    sweepAngle = activeSweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx * 1.9f, cap = StrokeCap.Round)
+            for (i in 0 until 4) {
+                val prog = (norm + i * 0.25f) % 1f
+                val radX = 28.dp.toPx() + prog * 94.dp.toPx()
+                val radY = radX * 0.40f
+                val alpha = (1f - prog) * (if (isWalking) 0.65f else 0.22f)
+                drawOval(
+                    color = M6Colors.CyanAccent.copy(alpha = alpha),
+                    topLeft = Offset(cx - radX, cy + 16.dp.toPx() - radY),
+                    size = Size(radX * 2f, radY * 2f),
+                    style = Stroke(width = 2.dp.toPx())
                 )
-                // Crisp arc
-                drawArc(
-                    color = arcColor,
-                    startAngle = startDeg,
-                    sweepAngle = activeSweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            }
+
+            // Vertical cadence telemetry bars
+            val amp = if (isWalking) 28.dp.toPx() else 8.dp.toPx()
+            for (i in -8..8) {
+                val x = cx + i * 11.dp.toPx()
+                val barH = 10.dp.toPx() + abs(sin(phase * 2.4f + i * 0.45f)) * amp
+                drawLine(
+                    color = Color.White.copy(alpha = if (isWalking) 0.30f else 0.14f),
+                    start = Offset(x, cy - 16.dp.toPx() - barH / 2f),
+                    end = Offset(x, cy - 16.dp.toPx() + barH / 2f),
+                    strokeWidth = 3.dp.toPx(),
+                    cap = StrokeCap.Round
                 )
             }
         }
@@ -232,92 +231,152 @@ fun GlassArcRing(
 }
 
 /**
- * Live GPU-drawn cadence wave for the Dedicated Walk page.
+ * 3D Perspective Tilted Gauge for Screen Time (2h 30m cap).
  */
 @Composable
-fun WalkPulseWaveCanvas(
-    isWalking: Boolean,
+fun Screen3DGaugeStage(
+    usedMinutes: Int,
+    limitMinutes: Int,
+    warningMinutes: Int,
     reduceMotion: Boolean,
-    modifier: Modifier = Modifier
+    content: @Composable BoxScope.() -> Unit
 ) {
-    val context = LocalContext.current
-    val skipMotion = reduceMotion || isSystemReducedMotion(context)
-    val phase = if (isWalking && !skipMotion) {
-        val inf = rememberInfiniteTransition(label = "walkWave")
-        inf.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1400, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "walkPhase"
-        ).value
-    } else 0f
+    val animRatio by animateFloatAsState(
+        targetValue = (usedMinutes.toFloat() / limitMinutes.toFloat()).coerceIn(0f, 1f),
+        animationSpec = if (reduceMotion) tween(0) else tween(380, easing = M6EaseOutExpo),
+        label = "screenRatio"
+    )
+    val fillColor = when {
+        usedMinutes > limitMinutes -> M6Colors.AlertRed
+        usedMinutes >= warningMinutes -> M6Colors.SignalAmber
+        else -> M6Colors.EmeraldMint
+    }
 
-    Canvas(
-        modifier = modifier
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(230.dp),
+        contentAlignment = Alignment.Center
     ) {
-        val midY = size.height / 2f
-        val amp = if (isWalking) size.height * 0.34f else 1.5.dp.toPx()
-        val path = Path()
-        val steps = 72
-        for (i in 0..steps) {
-            val xFrac = i.toFloat() / steps
-            val x = xFrac * size.width
-            val envelope = sin(xFrac * PI).toFloat()
-            val y = midY + sin(xFrac * 4f * PI + phase).toFloat() * amp * envelope
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f + 12.dp.toPx()
+            val r = 98.dp.toPx()
+
+            scale(scaleX = 1f, scaleY = 0.74f, pivot = Offset(cx, cy)) {
+                drawArc(
+                    color = Color.White.copy(alpha = 0.12f),
+                    startAngle = 152f,
+                    sweepAngle = 236f,
+                    useCenter = false,
+                    topLeft = Offset(cx - r, cy - r),
+                    size = Size(r * 2f, r * 2f),
+                    style = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Round)
+                )
+                if (animRatio > 0.005f) {
+                    drawArc(
+                        color = fillColor,
+                        startAngle = 152f,
+                        sweepAngle = 236f * animRatio,
+                        useCenter = false,
+                        topLeft = Offset(cx - r, cy - r),
+                        size = Size(r * 2f, r * 2f),
+                        style = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+            }
         }
-        drawPath(
-            path = path,
-            color = if (isWalking) Color.White else Color.White.copy(alpha = 0.16f),
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-        )
+        content()
     }
 }
 
+/**
+ * 3D Spinning Vault Coin Rings for Daily Earning.
+ */
 @Composable
-fun ActiveBeaconDot(color: Color, skipMotion: Boolean) {
-    if (skipMotion) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .background(color, CircleShape)
-        )
-        return
-    }
-
-    val transition = rememberInfiniteTransition(label = "activeBeacon")
-    val pulseScale by transition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = M6EaseOutExpo),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseScale"
-    )
-    val pulseAlpha by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = M6EaseOutExpo),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseAlpha"
+fun Earning3DCoinStage(
+    progress: Float,
+    reduceMotion: Boolean,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val phase = rememberLoopPhase(reduceMotion, durationMillis = 6400)
+    val animProg by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = if (reduceMotion) tween(0) else tween(380, easing = M6EaseOutExpo),
+        label = "earnProg"
     )
 
     Box(
         modifier = Modifier
-            .size(6.dp)
-            .graphicsLayer {
-                scaleX = pulseScale
-                scaleY = pulseScale
-                alpha = pulseAlpha
+            .fillMaxWidth()
+            .height(228.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val spinRx = abs(cos(phase * 0.9f)) * 78.dp.toPx() + 14.dp.toPx()
+            val coinRy = 78.dp.toPx()
+
+            drawOval(
+                color = M6Colors.EmeraldMint.copy(alpha = 0.25f + 0.55f * animProg),
+                topLeft = Offset(cx - spinRx, cy - coinRy),
+                size = Size(spinRx * 2f, coinRy * 2f),
+                style = Stroke(width = 3.dp.toPx())
+            )
+            rotate(degrees = sin(phase * 0.4f) * 20f, pivot = Offset(cx, cy)) {
+                drawOval(
+                    color = Color.White.copy(alpha = 0.18f),
+                    topLeft = Offset(cx - 92.dp.toPx(), cy - 32.dp.toPx()),
+                    size = Size(184.dp.toPx(), 64.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
             }
-            .background(color, CircleShape)
-    )
+        }
+        content()
+    }
+}
+
+/**
+ * 3D Celestial Night Orbits + Drifting Stars for Sleep.
+ */
+@Composable
+fun Sleep3DCelestialStage(
+    isSleeping: Boolean,
+    reduceMotion: Boolean,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val phase = rememberLoopPhase(reduceMotion, durationMillis = if (isSleeping) 7000 else 12000)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(228.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+
+            for (i in 0 until 14) {
+                val sx = cx + sin(i * 1.9f + phase * 0.35f) * 112.dp.toPx()
+                val sy = cy + cos(i * 2.3f - phase * 0.25f) * 68.dp.toPx()
+                drawCircle(
+                    color = M6Colors.IndigoAccent.copy(alpha = if (isSleeping) 0.55f else 0.25f),
+                    radius = 1.6.dp.toPx(),
+                    center = Offset(sx, sy)
+                )
+            }
+
+            rotate(degrees = Math.toDegrees(phase.toDouble()).toFloat() * 0.35f, pivot = Offset(cx, cy)) {
+                drawOval(
+                    color = M6Colors.IndigoAccent.copy(alpha = if (isSleeping) 0.72f else 0.35f),
+                    topLeft = Offset(cx - 92.dp.toPx(), cy - 42.dp.toPx()),
+                    size = Size(184.dp.toPx(), 84.dp.toPx()),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+            }
+        }
+        content()
+    }
 }

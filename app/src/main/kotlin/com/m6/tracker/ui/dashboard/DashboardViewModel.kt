@@ -99,10 +99,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             val now = System.currentTimeMillis()
             val todayLog = repository.ensureTodayAndRollover(now)
             if (granted) {
-                val usedMinutes = screenTimeTracker.getTodayScreenTimeMinutes(now)
-                repository.updateTodayScreenTime(usedMinutes, now)
+                val rawMinutes = screenTimeTracker.getTodayScreenTimeMinutes(now)
+                repository.updateTodayScreenTime(rawMinutes, now)
 
                 val state = app.preferences.getSnapshot()
+                val offset = if (state.screenTimeOffsetDate == todayLog.logicalDate) state.screenTimeOffsetMinutes else 0
+                val usedMinutes = (rawMinutes + offset).coerceAtLeast(0)
                 if (usedMinutes >= RolloverEngine.SCREEN_TIME_LIMIT_MINUTES &&
                     state.screenAlert2h30SentDate != todayLog.logicalDate
                 ) {
@@ -224,7 +226,35 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun logEarning(amountInr: Int, note: String) {
         viewModelScope.launch {
-            repository.logEarning(amountInr = amountInr, note = note)
+            repository.adjustEarning(deltaInr = amountInr, note = note)
+        }
+    }
+
+    fun adjustStudy(deltaMinutes: Int) {
+        viewModelScope.launch {
+            repository.adjustStudyMinutes(deltaMinutes)
+        }
+    }
+
+    fun adjustWalk(deltaMinutes: Int, deltaSteps: Int) {
+        viewModelScope.launch {
+            repository.adjustWalk(deltaMinutes = deltaMinutes, deltaSteps = deltaSteps)
+        }
+    }
+
+    fun adjustScreenTime(deltaMinutes: Int) {
+        viewModelScope.launch {
+            val raw = if (screenTimeTracker.hasUsageAccessPermission()) {
+                screenTimeTracker.getTodayScreenTimeMinutes()
+            } else null
+            repository.adjustScreenTimeMinutes(deltaMinutes = deltaMinutes, rawUsageMinutes = raw)
+            hasUsageAccessFlow.value = screenTimeTracker.hasUsageAccessPermission()
+        }
+    }
+
+    fun adjustSleep(deltaMinutes: Int) {
+        viewModelScope.launch {
+            repository.adjustSleepMinutes(deltaMinutes)
         }
     }
 

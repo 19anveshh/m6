@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,16 +20,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Icon
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,11 +46,15 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.m6.tracker.domain.RolloverEngine
-import com.m6.tracker.ui.components.GlassArcRing
+import com.m6.tracker.ui.components.Earning3DCoinStage
 import com.m6.tracker.ui.components.ObsidianGlassCard
+import com.m6.tracker.ui.components.Screen3DGaugeStage
+import com.m6.tracker.ui.components.Sleep3DCelestialStage
+import com.m6.tracker.ui.components.Study3DGyroStage
 import com.m6.tracker.ui.components.TactileOutlinedButton
 import com.m6.tracker.ui.components.TactilePrimaryButton
-import com.m6.tracker.ui.components.WalkPulseWaveCanvas
+import com.m6.tracker.ui.components.Walk3DRadarStage
+import com.m6.tracker.ui.components.tactilePress
 import com.m6.tracker.ui.dashboard.DashboardViewModel
 import com.m6.tracker.ui.dashboard.formatHms
 import com.m6.tracker.ui.dashboard.formatMinutesCompact
@@ -64,70 +68,42 @@ import java.time.format.DateTimeFormatter
 @Composable
 private fun PillarPageScaffold(
     title: String,
-    dayLabel: String,
+    subtitle: String,
     onBack: () -> Unit,
     bottomCta: (@Composable () -> Unit)? = null,
-    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
+    content: LazyListScope.() -> Unit
 ) {
     BackHandler(onBack = onBack)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                onClick = onBack,
-                color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(1.dp, M6Colors.Hairline)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
-                        tint = M6Colors.BoneText
-                    )
-                    Text(
-                        text = "Back",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = M6Colors.BoneText
-                    )
-                }
-            }
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = M6Colors.BoneText
-            )
-
-            Text(
-                text = dayLabel,
-                style = MonoTabularStyle.copy(fontSize = 12.sp),
-                color = M6Colors.MutedSilver
-            )
-        }
-
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            content = content
-        )
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = M6Colors.BoneText
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = M6Colors.MutedSilver
+                    )
+                }
+            }
+            content()
+            item { Spacer(modifier = Modifier.height(6.dp)) }
+        }
 
         if (bottomCta != null) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
                 bottomCta()
             }
@@ -145,11 +121,10 @@ fun StudyDetailScreen(
     val remainingSec = (targetSec - state.studyLiveSeconds).coerceAtLeast(0L)
     val done = remainingSec == 0L
     val progress = if (targetSec > 0L) state.studyLiveSeconds.toFloat() / targetSec.toFloat() else 0f
-    val accent = if (done) M6Colors.EmeraldMint else M6Colors.PureWhite
 
     PillarPageScaffold(
         title = "Study Focus",
-        dayLabel = "Day ${state.dayNumber}",
+        subtitle = "6h daily base + penalty rollover (12h max)",
         onBack = onBack,
         bottomCta = {
             TactilePrimaryButton(
@@ -166,25 +141,17 @@ fun StudyDetailScreen(
         }
     ) {
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                GlassArcRing(
+            ObsidianGlassCard(isActive = state.studyRunning, contentPadding = 10.dp) {
+                Study3DGyroStage(
                     progress = progress,
-                    arcColor = accent,
                     isActive = state.studyRunning,
-                    reduceMotion = state.reduceMotion,
-                    size = 224.dp,
-                    strokeWidth = 10.dp
+                    reduceMotion = state.reduceMotion
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = formatHms(state.studyLiveSeconds),
-                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
-                            color = accent
+                            style = MonoTabularStyle.copy(fontSize = 36.sp, fontWeight = FontWeight.Bold),
+                            color = if (done) M6Colors.EmeraldMint else M6Colors.PureWhite
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -198,20 +165,29 @@ fun StudyDetailScreen(
         }
 
         item {
-            ObsidianGlassCard(contentPadding = 16.dp) {
-                Text(
-                    text = "Rollover breakdown",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = M6Colors.BoneText
+            AdjustSectionCard(
+                title = "Add / Subtract Study Time",
+                reduceMotion = state.reduceMotion,
+                buttons = listOf(
+                    AdjustAction("-30m", false) { viewModel.adjustStudy(-30) },
+                    AdjustAction("-15m", false) { viewModel.adjustStudy(-15) },
+                    AdjustAction("+15m", true) { viewModel.adjustStudy(15) },
+                    AdjustAction("+30m", true) { viewModel.adjustStudy(30) }
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                MetricRow("Base daily goal", "6h 00m", M6Colors.BoneText)
+            )
+        }
+
+        item {
+            ObsidianGlassCard(contentPadding = 16.dp) {
+                Text("Rollover breakdown", style = MaterialTheme.typography.titleMedium, color = M6Colors.BoneText)
+                Spacer(modifier = Modifier.height(8.dp))
+                MetricRow("Base target", "6h 00m", M6Colors.BoneText)
                 MetricRow(
                     "Penalty carried",
                     if (state.studyPenaltyMinutes > 0) "+${formatMinutesCompact(state.studyPenaltyMinutes)}" else "None",
                     if (state.studyPenaltyMinutes > 0) M6Colors.SignalAmber else M6Colors.EmeraldMint
                 )
-                MetricRow("Today cap (max 12h)", formatMinutesCompact(state.studyTargetMinutes), accent)
+                MetricRow("Today target", formatMinutesCompact(state.studyTargetMinutes), M6Colors.PureWhite)
                 MetricRow(
                     "Miss streak",
                     if (state.consecutiveStudyMisses == 0) "0 (Reset)" else "${state.consecutiveStudyMisses} (${if (state.consecutiveStudyMisses == 1) "1.6x" else "2.2x"})",
@@ -221,21 +197,24 @@ fun StudyDetailScreen(
         }
 
         item {
-            Text(
-                text = "Today's sessions",
-                style = MaterialTheme.typography.titleMedium,
-                color = M6Colors.MutedSilver
-            )
+            Text("Today's sessions", style = MaterialTheme.typography.titleMedium, color = M6Colors.MutedSilver)
         }
 
         if (state.todayStudySessions.isEmpty()) {
-            item { EmptySessionCard("No completed study segments yet today.") }
+            item { EmptySessionCard("No study segments recorded yet today.") }
         } else {
             items(state.todayStudySessions, key = { it.id }) { session ->
+                val isAdj = session.startTimeMillis == session.endTimeMillis
+                val label = if (isAdj) {
+                    "Manual adjustment • ${formatTimeOfDay(session.startTimeMillis)}"
+                } else {
+                    "${formatTimeOfDay(session.startTimeMillis)} – ${formatTimeOfDay(session.endTimeMillis)}"
+                }
+                val valStr = if (session.durationSeconds >= 0) "+${formatHms(session.durationSeconds)}" else "-${formatHms(-session.durationSeconds)}"
                 SessionRowCard(
-                    title = "${formatTimeOfDay(session.startTimeMillis)} – ${formatTimeOfDay(session.endTimeMillis)}",
-                    value = formatHms(session.durationSeconds),
-                    accent = M6Colors.PureWhite
+                    title = label,
+                    value = valStr,
+                    accent = if (session.durationSeconds >= 0) M6Colors.EmeraldMint else M6Colors.AlertRed
                 )
             }
         }
@@ -249,10 +228,6 @@ fun WalkDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val walkTargetSec = RolloverEngine.WALK_TARGET_MINUTES * 60L
-    val done = state.walkLiveSeconds >= walkTargetSec
-    val progress = state.walkLiveSeconds.toFloat() / walkTargetSec.toFloat()
-    val accent = if (done) M6Colors.EmeraldMint else M6Colors.PureWhite
 
     val activityPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -260,7 +235,7 @@ fun WalkDetailScreen(
 
     PillarPageScaffold(
         title = "Dedicated Walk",
-        dayLabel = "Day ${state.dayNumber}",
+        subtitle = "30m daily goal • Walk-only step tracking",
         onBack = onBack,
         bottomCta = {
             TactilePrimaryButton(
@@ -280,35 +255,25 @@ fun WalkDetailScreen(
                 },
                 reduceMotion = state.reduceMotion,
                 containerColor = if (state.walkRunning) M6Colors.AlertRed else M6Colors.PureWhite,
-                contentColor = M6Colors.OledBlack,
                 modifier = Modifier.fillMaxWidth()
             )
         }
     ) {
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                GlassArcRing(
-                    progress = progress,
-                    arcColor = accent,
-                    isActive = state.walkRunning,
-                    reduceMotion = state.reduceMotion,
-                    size = 224.dp,
-                    strokeWidth = 10.dp
+            ObsidianGlassCard(isActive = state.walkRunning, contentPadding = 10.dp) {
+                Walk3DRadarStage(
+                    isWalking = state.walkRunning,
+                    reduceMotion = state.reduceMotion
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "%,d".format(state.walkLiveSteps),
-                            style = MonoTabularStyle.copy(fontSize = 36.sp, fontWeight = FontWeight.SemiBold),
-                            color = accent
+                            style = MonoTabularStyle.copy(fontSize = 36.sp, fontWeight = FontWeight.Bold),
+                            color = M6Colors.CyanAccent
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "${formatMsOrHms(state.walkLiveSeconds)} / 30m",
+                            text = "${formatMsOrHms(state.walkLiveSeconds)} / 30:00",
                             style = MaterialTheme.typography.bodyMedium,
                             color = M6Colors.MutedSilver
                         )
@@ -318,42 +283,38 @@ fun WalkDetailScreen(
         }
 
         item {
-            ObsidianGlassCard(contentPadding = 16.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Step sensor", style = MaterialTheme.typography.bodyMedium, color = M6Colors.MutedSilver)
-                    Text(
-                        text = if (state.walkRunning) "Active walk only" else "Paused (no background steps)",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (state.walkRunning) M6Colors.EmeraldMint else M6Colors.MutedSilver
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                WalkPulseWaveCanvas(
-                    isWalking = state.walkRunning,
-                    reduceMotion = state.reduceMotion
+            AdjustSectionCard(
+                title = "Add / Subtract Walk Time & Steps",
+                reduceMotion = state.reduceMotion,
+                buttons = listOf(
+                    AdjustAction("-5m", false) { viewModel.adjustWalk(-5, -500) },
+                    AdjustAction("-500 st", false) { viewModel.adjustWalk(0, -500) },
+                    AdjustAction("+5m", true) { viewModel.adjustWalk(5, 500) },
+                    AdjustAction("+500 st", true) { viewModel.adjustWalk(0, 500) }
                 )
-            }
-        }
-
-        item {
-            Text(
-                text = "Today's walk sessions",
-                style = MaterialTheme.typography.titleMedium,
-                color = M6Colors.MutedSilver
             )
         }
 
+        item {
+            Text("Today's walk sessions", style = MaterialTheme.typography.titleMedium, color = M6Colors.MutedSilver)
+        }
+
         if (state.todayWalkSessions.isEmpty()) {
-            item { EmptySessionCard("No completed walk sessions yet. Multiple sessions add up toward 30m.") }
+            item { EmptySessionCard("No walk sessions yet. Multiple sessions sum toward 30m.") }
         } else {
             items(state.todayWalkSessions, key = { it.id }) { session ->
+                val isAdj = session.startTimeMillis == session.endTimeMillis
+                val label = if (isAdj) {
+                    "Manual adjustment • ${formatTimeOfDay(session.startTimeMillis)}"
+                } else {
+                    "${formatTimeOfDay(session.startTimeMillis)} – ${formatTimeOfDay(session.endTimeMillis)}"
+                }
+                val secPrefix = if (session.durationSeconds >= 0) "+" else "-"
+                val absSec = kotlin.math.abs(session.durationSeconds)
                 SessionRowCard(
-                    title = "${formatTimeOfDay(session.startTimeMillis)} – ${formatTimeOfDay(session.endTimeMillis)}",
-                    value = "${formatMsOrHms(session.durationSeconds)} • %,d steps".format(session.steps),
-                    accent = M6Colors.PureWhite
+                    title = label,
+                    value = "$secPrefix${formatMsOrHms(absSec)} • ${session.steps} st",
+                    accent = if (session.durationSeconds >= 0 && session.steps >= 0) M6Colors.CyanAccent else M6Colors.AlertRed
                 )
             }
         }
@@ -372,15 +333,15 @@ fun ScreenTimeDetailScreen(
     val warn = RolloverEngine.SCREEN_TIME_WARNING_MINUTES
 
     val accent = when {
-        !state.hasUsageAccess -> M6Colors.SignalAmber
+        !state.hasUsageAccess && used == 0 -> M6Colors.SignalAmber
         used > limit -> M6Colors.AlertRed
         used >= warn -> M6Colors.SignalAmber
-        else -> M6Colors.PureWhite
+        else -> M6Colors.EmeraldMint
     }
 
     PillarPageScaffold(
-        title = "Screen Time",
-        dayLabel = "Day ${state.dayNumber}",
+        title = "Phone Screen Time",
+        subtitle = "Max 2h 30m daily • M6 excluded",
         onBack = onBack,
         bottomCta = {
             if (!state.hasUsageAccess) {
@@ -402,24 +363,17 @@ fun ScreenTimeDetailScreen(
         }
     ) {
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                GlassArcRing(
-                    progress = used.toFloat() / limit.toFloat(),
-                    arcColor = accent,
-                    isActive = false,
-                    reduceMotion = state.reduceMotion,
-                    size = 224.dp,
-                    strokeWidth = 10.dp
+            ObsidianGlassCard(contentPadding = 10.dp) {
+                Screen3DGaugeStage(
+                    usedMinutes = used,
+                    limitMinutes = limit,
+                    warningMinutes = warn,
+                    reduceMotion = state.reduceMotion
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = if (state.hasUsageAccess) formatMinutesCompact(used) else "--h --m",
-                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
+                            text = formatMinutesCompact(used),
+                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
                             color = accent
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -434,12 +388,25 @@ fun ScreenTimeDetailScreen(
         }
 
         item {
+            AdjustSectionCard(
+                title = "Add / Subtract Screen Time",
+                reduceMotion = state.reduceMotion,
+                buttons = listOf(
+                    AdjustAction("-30m", false) { viewModel.adjustScreenTime(-30) },
+                    AdjustAction("-10m", false) { viewModel.adjustScreenTime(-10) },
+                    AdjustAction("+10m", true) { viewModel.adjustScreenTime(10) },
+                    AdjustAction("+30m", true) { viewModel.adjustScreenTime(30) }
+                )
+            )
+        }
+
+        item {
             ObsidianGlassCard(contentPadding = 16.dp) {
                 Text("Rules", style = MaterialTheme.typography.titleMedium, color = M6Colors.BoneText)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 MetricRow("Cycle window", "4:00 AM – Now", M6Colors.BoneText)
-                MetricRow("M6 excluded", "Yes (never counted)", M6Colors.EmeraldMint)
-                MetricRow("2h 00m alert", if (used >= warn) "Triggered" else "Armed", if (used >= warn) M6Colors.SignalAmber else M6Colors.MutedSilver)
+                MetricRow("M6 excluded", "Yes (never penalized)", M6Colors.EmeraldMint)
+                MetricRow("2h 00m warning", if (used >= warn) "Triggered" else "Armed", if (used >= warn) M6Colors.SignalAmber else M6Colors.MutedSilver)
                 MetricRow("2h 30m cap", if (used >= limit) "Reached" else "Armed", if (used >= limit) M6Colors.AlertRed else M6Colors.MutedSilver)
             }
         }
@@ -457,34 +424,25 @@ fun EarningDetailScreen(
 
     val done = state.earningLoggedInr >= state.earningTargetInr
     val progress = state.earningLoggedInr.toFloat() / state.earningTargetInr.coerceAtLeast(1).toFloat()
-    val accent = if (done) M6Colors.EmeraldMint else M6Colors.PureWhite
 
     PillarPageScaffold(
-        title = "Daily Earning",
-        dayLabel = "Day ${state.dayNumber}",
+        title = "Daily Earning (₹)",
+        subtitle = "Target ₹${state.earningTargetInr} • Doubles on ₹0 day (₹1,600 cap)",
         onBack = onBack
     ) {
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                GlassArcRing(
+            ObsidianGlassCard(contentPadding = 10.dp) {
+                Earning3DCoinStage(
                     progress = progress,
-                    arcColor = accent,
-                    isActive = false,
-                    reduceMotion = state.reduceMotion,
-                    size = 216.dp,
-                    strokeWidth = 10.dp
+                    reduceMotion = state.reduceMotion
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "₹${state.earningLoggedInr}",
-                            style = MonoTabularStyle.copy(fontSize = 36.sp, fontWeight = FontWeight.SemiBold),
-                            color = accent
+                            style = MonoTabularStyle.copy(fontSize = 36.sp, fontWeight = FontWeight.Bold),
+                            color = if (done) M6Colors.EmeraldMint else M6Colors.PureWhite
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Goal ₹${state.earningTargetInr}",
                             style = MaterialTheme.typography.bodyMedium,
@@ -496,28 +454,26 @@ fun EarningDetailScreen(
         }
 
         item {
-            ObsidianGlassCard(contentPadding = 16.dp) {
-                Text(
-                    text = "Quick add ₹",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = M6Colors.BoneText
+            AdjustSectionCard(
+                title = "Quick Add (+) or Subtract (−)",
+                reduceMotion = state.reduceMotion,
+                buttons = listOf(
+                    AdjustAction("-₹100", false) { viewModel.logEarning(-100, "Quick deduct") },
+                    AdjustAction("-₹50", false) { viewModel.logEarning(-50, "Quick deduct") },
+                    AdjustAction("+₹50", true) { viewModel.logEarning(50, "Quick add") },
+                    AdjustAction("+₹100", true) { viewModel.logEarning(100, "Quick add") }
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(50, 100, 200, 500).forEach { preset ->
-                        TactileOutlinedButton(
-                            text = "+₹$preset",
-                            onClick = { viewModel.logEarning(preset, "Quick add") },
-                            reduceMotion = state.reduceMotion,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+            )
+        }
+
+        item {
+            ObsidianGlassCard(contentPadding = 16.dp) {
+                Text("Custom Add / Subtract", style = MaterialTheme.typography.titleMedium, color = M6Colors.BoneText)
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { input -> amountText = input.filter { it.isDigit() } },
-                    label = { Text("Custom amount (₹)") },
+                    label = { Text("Amount (₹)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -532,7 +488,7 @@ fun EarningDetailScreen(
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text("Source / note (optional)") },
+                    label = { Text("Note (optional)") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = M6Colors.PureWhite,
@@ -544,39 +500,53 @@ fun EarningDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 val parsed = amountText.toIntOrNull() ?: 0
-                TactilePrimaryButton(
-                    text = if (parsed > 0) "Save ₹$parsed" else "Enter Amount",
-                    onClick = {
-                        if (parsed > 0) {
-                            viewModel.logEarning(parsed, noteText)
-                            amountText = ""
-                            noteText = ""
-                        }
-                    },
-                    reduceMotion = state.reduceMotion,
-                    containerColor = if (parsed > 0) M6Colors.PureWhite else M6Colors.CardElevated,
-                    contentColor = if (parsed > 0) M6Colors.OledBlack else M6Colors.DimSilver,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TactileOutlinedButton(
+                        text = if (parsed > 0) "− Subtract ₹$parsed" else "− Subtract",
+                        onClick = {
+                            if (parsed > 0) {
+                                viewModel.logEarning(-parsed, noteText.ifBlank { "Custom deduct" })
+                                amountText = ""
+                                noteText = ""
+                            }
+                        },
+                        reduceMotion = state.reduceMotion,
+                        borderColor = M6Colors.AlertRed.copy(alpha = 0.6f),
+                        textColor = M6Colors.AlertRed,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TactilePrimaryButton(
+                        text = if (parsed > 0) "+ Add ₹$parsed" else "+ Add",
+                        onClick = {
+                            if (parsed > 0) {
+                                viewModel.logEarning(parsed, noteText.ifBlank { "Custom add" })
+                                amountText = ""
+                                noteText = ""
+                            }
+                        },
+                        reduceMotion = state.reduceMotion,
+                        containerColor = if (parsed > 0) M6Colors.EmeraldMint else M6Colors.CardElevated,
+                        contentColor = if (parsed > 0) M6Colors.OledBlack else M6Colors.DimSilver,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
         item {
-            Text(
-                text = "Today's ledger",
-                style = MaterialTheme.typography.titleMedium,
-                color = M6Colors.MutedSilver
-            )
+            Text("Today's ledger", style = MaterialTheme.typography.titleMedium, color = M6Colors.MutedSilver)
         }
 
         if (state.todayEarnings.isEmpty()) {
-            item { EmptySessionCard("No earnings logged yet today.") }
+            item { EmptySessionCard("No ₹ entries logged today.") }
         } else {
             items(state.todayEarnings, key = { it.id }) { entry ->
+                val isAdd = entry.amountInr >= 0
+                val formattedAmt = if (isAdd) "+₹${entry.amountInr}" else "-₹${-entry.amountInr}"
                 SessionRowCard(
-                    title = entry.note.ifBlank { "Earning entry" },
-                    value = "+₹${entry.amountInr} • ${formatTimeOfDay(entry.timestampMillis)}",
-                    accent = M6Colors.EmeraldMint
+                    title = entry.note.ifBlank { if (isAdd) "Added" else "Subtracted" },
+                    value = "$formattedAmt • ${formatTimeOfDay(entry.timestampMillis)}",
+                    accent = if (isAdd) M6Colors.EmeraldMint else M6Colors.AlertRed
                 )
             }
         }
@@ -592,33 +562,23 @@ fun SleepDetailScreen(
 
     PillarPageScaffold(
         title = "Sleep",
-        dayLabel = "Day ${state.dayNumber}",
+        subtitle = "Attributes to wake-up day when stopped",
         onBack = onBack,
         bottomCta = {
             TactilePrimaryButton(
                 text = if (state.sleepRunning) "Stop Sleep" else "Start Sleep",
                 onClick = { viewModel.toggleSleep() },
                 reduceMotion = state.reduceMotion,
-                containerColor = M6Colors.PureWhite,
-                contentColor = M6Colors.OledBlack,
+                containerColor = if (state.sleepRunning) M6Colors.IndigoAccent else M6Colors.PureWhite,
                 modifier = Modifier.fillMaxWidth()
             )
         }
     ) {
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                GlassArcRing(
-                    progress = if (state.sleepRunning) 0.65f else state.sleepLoggedMinutesToday.toFloat() / 480f,
-                    arcColor = M6Colors.PureWhite,
-                    isActive = state.sleepRunning,
-                    reduceMotion = state.reduceMotion,
-                    size = 220.dp,
-                    strokeWidth = 10.dp
+            ObsidianGlassCard(isActive = state.sleepRunning, contentPadding = 10.dp) {
+                Sleep3DCelestialStage(
+                    isSleeping = state.sleepRunning,
+                    reduceMotion = state.reduceMotion
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
@@ -627,8 +587,8 @@ fun SleepDetailScreen(
                             } else {
                                 formatMinutesCompact(state.sleepLoggedMinutesToday.toInt())
                             },
-                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
-                            color = M6Colors.PureWhite
+                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
+                            color = M6Colors.IndigoAccent
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -642,22 +602,88 @@ fun SleepDetailScreen(
         }
 
         item {
-            Text(
-                text = "Today's sleep logs",
-                style = MaterialTheme.typography.titleMedium,
-                color = M6Colors.MutedSilver
+            AdjustSectionCard(
+                title = "Add / Subtract Sleep Time",
+                reduceMotion = state.reduceMotion,
+                buttons = listOf(
+                    AdjustAction("-1h", false) { viewModel.adjustSleep(-60) },
+                    AdjustAction("-15m", false) { viewModel.adjustSleep(-15) },
+                    AdjustAction("+15m", true) { viewModel.adjustSleep(15) },
+                    AdjustAction("+1h", true) { viewModel.adjustSleep(60) }
+                )
             )
         }
 
+        item {
+            Text("Today's sleep logs", style = MaterialTheme.typography.titleMedium, color = M6Colors.MutedSilver)
+        }
+
         if (state.todaySleepSessions.isEmpty()) {
-            item { EmptySessionCard("No sleep sessions logged for today yet.") }
+            item { EmptySessionCard("No sleep sessions attributed to today yet.") }
         } else {
             items(state.todaySleepSessions, key = { it.id }) { session ->
+                val isAdj = session.sleepStartMillis == session.wakeTimeMillis
+                val label = if (isAdj) {
+                    "Manual adjustment • ${formatTimeOfDay(session.wakeTimeMillis)}"
+                } else {
+                    "${formatTimeOfDay(session.sleepStartMillis)} – ${formatTimeOfDay(session.wakeTimeMillis)}"
+                }
+                val valStr = if (session.durationMinutes >= 0) {
+                    "+${formatMinutesCompact(session.durationMinutes.toInt())}"
+                } else {
+                    "-${formatMinutesCompact((-session.durationMinutes).toInt())}"
+                }
                 SessionRowCard(
-                    title = "${formatTimeOfDay(session.sleepStartMillis)} – ${formatTimeOfDay(session.wakeTimeMillis)}",
-                    value = formatMinutesCompact(session.durationMinutes.toInt()),
-                    accent = M6Colors.PureWhite
+                    title = label,
+                    value = valStr,
+                    accent = if (session.durationMinutes >= 0) M6Colors.IndigoAccent else M6Colors.AlertRed
                 )
+            }
+        }
+    }
+}
+
+private data class AdjustAction(
+    val label: String,
+    val isAdd: Boolean,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun AdjustSectionCard(
+    title: String,
+    reduceMotion: Boolean,
+    buttons: List<AdjustAction>
+) {
+    ObsidianGlassCard(contentPadding = 16.dp) {
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = M6Colors.MutedSilver)
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            buttons.forEach { action ->
+                val color = if (action.isAdd) M6Colors.EmeraldMint else M6Colors.AlertRed
+                val interaction = remember { MutableInteractionSource() }
+                OutlinedButton(
+                    onClick = action.onClick,
+                    interactionSource = interaction,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.White.copy(alpha = 0.03f)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .tactilePress(interaction, reduceMotion)
+                ) {
+                    Text(
+                        text = action.label,
+                        style = MonoTabularStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                        color = color
+                    )
+                }
             }
         }
     }

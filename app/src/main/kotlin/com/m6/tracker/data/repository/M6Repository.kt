@@ -273,20 +273,145 @@ class M6Repository(
         amountInr: Int,
         note: String = "",
         nowMillis: Long = System.currentTimeMillis()
+    ) = adjustEarning(deltaInr = amountInr, note = note, nowMillis = nowMillis)
+
+    suspend fun adjustEarning(
+        deltaInr: Int,
+        note: String = "",
+        nowMillis: Long = System.currentTimeMillis()
     ) = mutex.withLock {
-        if (amountInr <= 0) return@withLock
+        if (deltaInr == 0) return@withLock
         val todayLog = ensureTodayAndRolloverLocked(nowMillis)
+        val nextTotal = (todayLog.earningLoggedInr + deltaInr).coerceAtLeast(0)
+        val actualDelta = nextTotal - todayLog.earningLoggedInr
+        if (actualDelta == 0) return@withLock
+
+        val resolvedNote = note.trim().ifBlank {
+            if (actualDelta > 0) "Added" else "Subtracted"
+        }
         dao.insertEarningEntry(
             EarningEntryEntity(
                 logicalDate = todayLog.logicalDate,
-                amountInr = amountInr,
-                note = note.trim(),
+                amountInr = actualDelta,
+                note = resolvedNote,
                 timestampMillis = nowMillis
             )
         )
         dao.upsertDailyLog(
             todayLog.copy(
-                earningLoggedInr = todayLog.earningLoggedInr + amountInr,
+                earningLoggedInr = nextTotal,
+                updatedAtMillis = nowMillis
+            )
+        )
+    }
+
+    suspend fun adjustStudyMinutes(
+        deltaMinutes: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = mutex.withLock {
+        if (deltaMinutes == 0) return@withLock
+        val todayLog = ensureTodayAndRolloverLocked(nowMillis)
+        val nextSeconds = (todayLog.studyCompletedSeconds + deltaMinutes * 60L).coerceAtLeast(0L)
+        val actualDelta = nextSeconds - todayLog.studyCompletedSeconds
+        if (actualDelta == 0L) return@withLock
+
+        dao.insertStudySession(
+            StudySessionEntity(
+                logicalDate = todayLog.logicalDate,
+                startTimeMillis = nowMillis,
+                endTimeMillis = nowMillis,
+                durationSeconds = actualDelta
+            )
+        )
+        dao.upsertDailyLog(
+            todayLog.copy(
+                studyCompletedSeconds = nextSeconds,
+                updatedAtMillis = nowMillis
+            )
+        )
+        val state = prefs.getSnapshot()
+        if (!state.studyRunning) {
+            prefs.resetStudyAccumulatedForNewDay(nextSeconds, todayLog.logicalDate)
+        }
+    }
+
+    suspend fun adjustWalk(
+        deltaMinutes: Int,
+        deltaSteps: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = mutex.withLock {
+        if (deltaMinutes == 0 && deltaSteps == 0) return@withLock
+        val todayLog = ensureTodayAndRolloverLocked(nowMillis)
+        val nextSeconds = (todayLog.walkDurationSeconds + deltaMinutes * 60L).coerceAtLeast(0L)
+        val nextSteps = (todayLog.walkSteps + deltaSteps).coerceAtLeast(0)
+        val actualSec = nextSeconds - todayLog.walkDurationSeconds
+        val actualSteps = nextSteps - todayLog.walkSteps
+        if (actualSec == 0L && actualSteps == 0) return@withLock
+
+        dao.insertWalkSession(
+            WalkSessionEntity(
+                logicalDate = todayLog.logicalDate,
+                startTimeMillis = nowMillis,
+                endTimeMillis = nowMillis,
+                durationSeconds = actualSec,
+                steps = actualSteps
+            )
+        )
+        dao.upsertDailyLog(
+            todayLog.copy(
+                walkDurationSeconds = nextSeconds,
+                walkSteps = nextSteps,
+                updatedAtMillis = nowMillis
+            )
+        )
+    }
+
+    suspend fun adjustScreenTimeMinutes(
+        deltaMinutes: Int,
+        rawUsageMinutes: Int? = null,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = mutex.withLock {
+        if (deltaMinutes == 0) return@withLock
+        val todayLog = ensureTodayAndRolloverLocked(nowMillis)
+        val state = prefs.getSnapshot()
+        val currentOffset = if (state.screenTimeOffsetDate == todayLog.logicalDate) {
+            state.screenTimeOffsetMinutes
+        } else 0
+        val currentTotal = rawUsageMinutes?.let { (it + currentOffset).coerceAtLeast(0) }
+            ?: todayLog.screenTimeMinutes
+        val nextTotal = (currentTotal + deltaMinutes).coerceAtLeast(0)
+        val actualDelta = nextTotal - currentTotal
+        val newOffset = currentOffset + actualDelta
+        prefs.setScreenTimeOffset(todayLog.logicalDate, newOffset)
+        dao.upsertDailyLog(
+            todayLog.copy(
+                screenTimeMinutes = nextTotal,
+                updatedAtMillis = nowMillis
+            )
+        )
+    }
+
+    suspend fun adjustSleepMinutes(
+        deltaMinutes: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = mutex.withLock {
+        if (deltaMinutes == 0) return@withLock
+        val todayLog = ensureTodayAndRolloverLocked(nowMillis)
+        val nextMinutes = (todayLog.sleepDurationMinutes + deltaMinutes.toLong()).coerceAtLeast(0L)
+        val actualDelta = nextMinutes - todayLog.sleepDurationMinutes
+        if (actualDelta == 0L) return@withLock
+
+        dao.insertSleepSession(
+            SleepSessionEntity(
+                logicalDate = todayLog.logicalDate,
+                sleepStartMillis = nowMillis,
+                wakeTimeMillis = nowMillis,
+                durationMinutes = actualDelta
+            )
+        )
+        dao.upsertDailyLog(
+            todayLog.copy(
+                sleepDurationMinutes = nextMinutes,
                 updatedAtMillis = nowMillis
             )
         )
@@ -323,13 +448,18 @@ class M6Repository(
         prefs.stopSleep()
     }
 
-    suspend fun updateTodayScreenTime(minutes: Int, nowMillis: Long = System.currentTimeMillis()) =
+    suspend fun updateTodayScreenTime(rawMinutes: Int, nowMillis: Long = System.currentTimeMillis()) =
         mutex.withLock {
             val todayLog = ensureTodayAndRolloverLocked(nowMillis)
-            if (todayLog.screenTimeMinutes != minutes) {
+            val state = prefs.getSnapshot()
+            val offset = if (state.screenTimeOffsetDate == todayLog.logicalDate) {
+                state.screenTimeOffsetMinutes
+            } else 0
+            val effectiveMinutes = (rawMinutes + offset).coerceAtLeast(0)
+            if (todayLog.screenTimeMinutes != effectiveMinutes) {
                 dao.upsertDailyLog(
                     todayLog.copy(
-                        screenTimeMinutes = minutes,
+                        screenTimeMinutes = effectiveMinutes,
                         updatedAtMillis = nowMillis
                     )
                 )
