@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
@@ -5,10 +7,27 @@ plugins {
   alias(libs.plugins.ksp)
 }
 
+val localProps = Properties().apply {
+  val file = rootProject.file("local.properties")
+  if (file.exists()) {
+    file.inputStream().use { load(it) }
+  }
+}
+val releaseStorePath: String? = localProps.getProperty("M6_STORE_FILE")?.takeIf { it.isNotBlank() }
+val releaseStorePassword: String? = localProps.getProperty("M6_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+val releaseKeyAlias: String? = localProps.getProperty("M6_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val releaseKeyPassword: String? = localProps.getProperty("M6_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val hasReleaseSigning = releaseStorePath != null &&
+  releaseStorePassword != null &&
+  releaseKeyAlias != null &&
+  releaseKeyPassword != null &&
+  file(releaseStorePath).exists()
+
 android {
   namespace = "com.m6.tracker"
   compileSdk = 36
   defaultConfig {
+    // Locked permanent applicationId for 180-day personal data continuity
     applicationId = "com.m6.tracker"
     minSdk = 26
     targetSdk = 35
@@ -16,10 +35,25 @@ android {
     versionName = "1.0.0"
   }
 
+  signingConfigs {
+    if (hasReleaseSigning) {
+      create("release") {
+        storeFile = file(releaseStorePath!!)
+        storePassword = releaseStorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+      }
+    }
+  }
+
   buildTypes {
     release {
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      if (hasReleaseSigning) {
+        signingConfig = signingConfigs.getByName("release")
+      }
     }
   }
   compileOptions {
@@ -38,6 +72,16 @@ android {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
   }
+}
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
+  arg("room.incremental", "true")
+}
+
+// Prevent kspDebugKotlin and kspReleaseKotlin from writing schemas/1.json concurrently
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+  mustRunAfter("kspDebugKotlin")
 }
 
 kotlin {

@@ -44,11 +44,12 @@ class StudyWalkForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startAsForeground(
-            NotificationHelper.buildTimerNotification(
+            notification = NotificationHelper.buildTimerNotification(
                 context = this,
                 title = "M6 Active",
                 content = "Syncing local timer..."
-            )
+            ),
+            includeHealth = false
         )
 
         serviceScope.launch {
@@ -65,13 +66,15 @@ class StudyWalkForegroundService : Service() {
         return START_STICKY
     }
 
-    private fun startAsForeground(notification: android.app.Notification) {
+    private fun startAsForeground(notification: android.app.Notification, includeHealth: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NotificationHelper.ONGOING_NOTIFICATION_ID,
-                notification,
+            val fgsType = if (includeHealth && stepCounterManager.hasActivityPermission()) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH
+            } else {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
+            }
+            startForeground(NotificationHelper.ONGOING_NOTIFICATION_ID, notification, fgsType)
         } else {
             startForeground(NotificationHelper.ONGOING_NOTIFICATION_ID, notification)
         }
@@ -93,6 +96,11 @@ class StudyWalkForegroundService : Service() {
             return
         }
 
+        startAsForeground(
+            notification = buildNotification(state),
+            includeHealth = state.walkRunning
+        )
+
         if (tickerJob?.isActive != true) {
             tickerJob = serviceScope.launch {
                 while (isActive) {
@@ -111,7 +119,7 @@ class StudyWalkForegroundService : Service() {
         }
     }
 
-    private fun updateOngoingNotification(state: ActiveTimerState) {
+    private fun buildNotification(state: ActiveTimerState): android.app.Notification {
         val now = System.currentTimeMillis()
         val parts = mutableListOf<String>()
         if (state.studyRunning && state.studySegmentStartMillis > 0L) {
@@ -131,11 +139,14 @@ class StudyWalkForegroundService : Service() {
             else -> "M6"
         }
         val content = parts.joinToString(" | ").ifBlank { "Offline discipline tracker" }
+        return NotificationHelper.buildTimerNotification(this, title, content)
+    }
 
+    private fun updateOngoingNotification(state: ActiveTimerState) {
         val manager = getSystemService(android.app.NotificationManager::class.java)
         manager?.notify(
             NotificationHelper.ONGOING_NOTIFICATION_ID,
-            NotificationHelper.buildTimerNotification(this, title, content)
+            buildNotification(state)
         )
     }
 

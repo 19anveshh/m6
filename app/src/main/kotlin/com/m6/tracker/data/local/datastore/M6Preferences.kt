@@ -1,6 +1,7 @@
 package com.m6.tracker.data.local.datastore
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.map
 
 private val Context.m6DataStore: DataStore<Preferences> by preferencesDataStore(name = "m6_prefs")
 
+@Immutable
 data class ActiveTimerState(
     val programStartDate: String = "",
     val lastEvaluatedLogicalDate: String = "",
@@ -27,6 +29,7 @@ data class ActiveTimerState(
     val walkStartMillis: Long = 0L,
     val walkLogicalDate: String = "",
     val walkInitialSensorSteps: Int = -1,
+    val walkAccumulatedBeforeResetSteps: Int = 0,
     val walkCurrentSessionSteps: Int = 0,
     val sleepRunning: Boolean = false,
     val sleepStartMillis: Long = 0L,
@@ -53,6 +56,7 @@ class M6Preferences(private val context: Context) {
         val WALK_START_MILLIS = longPreferencesKey("walk_start_millis")
         val WALK_LOGICAL_DATE = stringPreferencesKey("walk_logical_date")
         val WALK_INITIAL_SENSOR_STEPS = intPreferencesKey("walk_initial_sensor_steps")
+        val WALK_ACCUMULATED_BEFORE_RESET_STEPS = intPreferencesKey("walk_accumulated_before_reset_steps")
         val WALK_CURRENT_SESSION_STEPS = intPreferencesKey("walk_current_session_steps")
 
         val SLEEP_TIMER_RUNNING = booleanPreferencesKey("sleep_timer_running")
@@ -78,6 +82,7 @@ class M6Preferences(private val context: Context) {
             walkStartMillis = prefs[Keys.WALK_START_MILLIS] ?: 0L,
             walkLogicalDate = prefs[Keys.WALK_LOGICAL_DATE] ?: "",
             walkInitialSensorSteps = prefs[Keys.WALK_INITIAL_SENSOR_STEPS] ?: -1,
+            walkAccumulatedBeforeResetSteps = prefs[Keys.WALK_ACCUMULATED_BEFORE_RESET_STEPS] ?: 0,
             walkCurrentSessionSteps = prefs[Keys.WALK_CURRENT_SESSION_STEPS] ?: 0,
             sleepRunning = prefs[Keys.SLEEP_TIMER_RUNNING] ?: false,
             sleepStartMillis = prefs[Keys.SLEEP_START_MILLIS] ?: 0L,
@@ -149,14 +154,22 @@ class M6Preferences(private val context: Context) {
             prefs[Keys.WALK_START_MILLIS] = startMillis
             prefs[Keys.WALK_LOGICAL_DATE] = logicalDate
             prefs[Keys.WALK_INITIAL_SENSOR_STEPS] = -1
+            prefs[Keys.WALK_ACCUMULATED_BEFORE_RESET_STEPS] = 0
             prefs[Keys.WALK_CURRENT_SESSION_STEPS] = 0
         }
     }
 
-    suspend fun updateWalkSteps(initialSensorSteps: Int, currentSessionSteps: Int) {
+    suspend fun updateWalkSteps(
+        initialSensorSteps: Int? = null,
+        accumulatedBeforeResetSteps: Int? = null,
+        currentSessionSteps: Int
+    ) {
         context.m6DataStore.edit { prefs ->
-            if (initialSensorSteps >= 0) {
+            if (initialSensorSteps != null) {
                 prefs[Keys.WALK_INITIAL_SENSOR_STEPS] = initialSensorSteps
+            }
+            if (accumulatedBeforeResetSteps != null) {
+                prefs[Keys.WALK_ACCUMULATED_BEFORE_RESET_STEPS] = accumulatedBeforeResetSteps
             }
             prefs[Keys.WALK_CURRENT_SESSION_STEPS] = currentSessionSteps
         }
@@ -168,6 +181,7 @@ class M6Preferences(private val context: Context) {
             prefs[Keys.WALK_START_MILLIS] = 0L
             prefs[Keys.WALK_LOGICAL_DATE] = ""
             prefs[Keys.WALK_INITIAL_SENSOR_STEPS] = -1
+            prefs[Keys.WALK_ACCUMULATED_BEFORE_RESET_STEPS] = 0
             prefs[Keys.WALK_CURRENT_SESSION_STEPS] = 0
         }
     }

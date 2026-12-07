@@ -1,6 +1,7 @@
 package com.m6.tracker.ui.history
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.m6.tracker.M6Application
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 
+@Immutable
 data class HeatmapCell(
     val dayNumber: Int,
     val logicalDate: String,
@@ -20,6 +22,7 @@ data class HeatmapCell(
     val isToday: Boolean
 )
 
+@Immutable
 data class HistoryUiState(
     val cells: List<HeatmapCell> = emptyList(),
     val logsDesc: List<DailyLogEntity> = emptyList(),

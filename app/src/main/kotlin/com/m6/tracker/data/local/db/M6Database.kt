@@ -14,7 +14,7 @@ import androidx.room.RoomDatabase
         SleepSessionEntity::class
     ],
     version = 1,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class M6Database : RoomDatabase() {
     abstract fun m6Dao(): M6Dao

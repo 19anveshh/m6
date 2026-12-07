@@ -6,6 +6,7 @@ import com.m6.tracker.data.local.datastore.M6Preferences
 import com.m6.tracker.data.local.db.M6Database
 import com.m6.tracker.data.repository.M6Repository
 import com.m6.tracker.service.NotificationHelper
+import com.m6.tracker.service.RolloverWorker
 import com.m6.tracker.service.ScreenTimeTracker
 import com.m6.tracker.service.UsageAlertWorker
 
@@ -34,5 +35,6 @@ class M6Application : Application() {
         screenTimeTracker = ScreenTimeTracker(this)
 
         UsageAlertWorker.schedule(this)
+        RolloverWorker.scheduleNext4Am(this)
     }
 }

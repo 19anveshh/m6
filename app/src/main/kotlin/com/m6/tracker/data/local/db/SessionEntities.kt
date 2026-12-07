@@ -1,11 +1,13 @@
 package com.m6.tracker.data.local.db
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "study_sessions",
@@ -28,6 +30,7 @@ data class StudySessionEntity(
     val durationSeconds: Long
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "walk_sessions",
@@ -51,6 +54,7 @@ data class WalkSessionEntity(
     val steps: Int
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "earning_entries",
@@ -73,6 +77,7 @@ data class EarningEntryEntity(
     val timestampMillis: Long
 )
 
+@Immutable
 @Serializable
 @Entity(
     tableName = "sleep_sessions",

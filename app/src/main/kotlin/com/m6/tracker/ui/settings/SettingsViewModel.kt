@@ -2,9 +2,12 @@ package com.m6.tracker.ui.settings
 
 import android.Manifest
 import android.app.Application
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -17,15 +20,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
+@Immutable
 data class SettingsUiState(
     val programStartDate: String = "",
     val reduceMotionOverride: Boolean = false,
     val hasUsageAccess: Boolean = false,
     val hasActivityPermission: Boolean = false,
     val hasNotificationPermission: Boolean = false,
+    val hasBatteryExemption: Boolean = false,
     val statusMessage: String? = null,
     val isError: Boolean = false
 )
@@ -51,12 +55,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             ) == PackageManager.PERMISSION_GRANTED
         } else true
 
+        val powerManager = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryUnrestricted = powerManager?.isIgnoringBatteryOptimizations(app.packageName) ?: false
+
         SettingsUiState(
             programStartDate = timerState.programStartDate,
             reduceMotionOverride = timerState.reduceMotionOverride,
             hasUsageAccess = screenTimeTracker.hasUsageAccessPermission(),
             hasActivityPermission = activityGranted,
             hasNotificationPermission = NotificationHelper.canPostNotifications(app),
+            hasBatteryExemption = batteryUnrestricted,
             statusMessage = banner.first,
             isError = banner.second
         )

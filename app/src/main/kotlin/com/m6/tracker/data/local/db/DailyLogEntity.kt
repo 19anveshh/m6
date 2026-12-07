@@ -1,10 +1,12 @@
 package com.m6.tracker.data.local.db
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.m6.tracker.domain.RolloverEngine
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 @Entity(tableName = "daily_logs")
 data class DailyLogEntity(

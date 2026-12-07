@@ -8,7 +8,9 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -172,33 +176,13 @@ fun SettingsScreen(
         item {
             ObsidianGlassCard(contentPadding = 18.dp) {
                 Text(
-                    text = "Permissions & sensors",
+                    text = "System Health",
                     style = MaterialTheme.typography.titleMedium,
                     color = M6Colors.BoneText
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 PermissionRow(
-                    title = "Usage Access (2h 30m limit)",
-                    granted = state.hasUsageAccess,
-                    reduceMotion = state.reduceMotionOverride,
-                    onConfigure = {
-                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                    }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                PermissionRow(
-                    title = "Physical Activity (Walk steps)",
-                    granted = state.hasActivityPermission,
-                    reduceMotion = state.reduceMotionOverride,
-                    onConfigure = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                        }
-                    }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                PermissionRow(
-                    title = "Notifications (Timers & alerts)",
+                    title = "Notifications (Timers & 2h alerts)",
                     granted = state.hasNotificationPermission,
                     reduceMotion = state.reduceMotionOverride,
                     onConfigure = {
@@ -210,6 +194,43 @@ fun SettingsScreen(
                                     putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                                 }
                             )
+                        }
+                    }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                PermissionRow(
+                    title = "Physical Activity (Walk-only steps)",
+                    granted = state.hasActivityPermission,
+                    reduceMotion = state.reduceMotionOverride,
+                    onConfigure = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                        }
+                    }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                PermissionRow(
+                    title = "Usage Access (2h 30m screen limit)",
+                    granted = state.hasUsageAccess,
+                    reduceMotion = state.reduceMotionOverride,
+                    onConfigure = {
+                        context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    }
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                PermissionRow(
+                    title = "Unrestricted Battery Optimization",
+                    granted = state.hasBatteryExemption,
+                    reduceMotion = state.reduceMotionOverride,
+                    onConfigure = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                            )
+                        }.onFailure {
+                            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                         }
                     }
                 )
@@ -355,26 +376,38 @@ private fun PermissionRow(
     reduceMotion: Boolean,
     onConfigure: () -> Unit
 ) {
+    val dotColor = if (granted) M6Colors.EmeraldMint else M6Colors.SignalAmber
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = M6Colors.BoneText
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(dotColor, CircleShape)
             )
-            Text(
-                text = if (granted) "Granted" else "Not granted",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (granted) M6Colors.EmeraldMint else M6Colors.SignalAmber
-            )
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = M6Colors.BoneText
+                )
+                Text(
+                    text = if (granted) "Active / Unrestricted" else "Needs attention",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = dotColor
+                )
+            }
         }
         if (!granted) {
             TactileOutlinedButton(
-                text = "Allow",
+                text = "Fix",
                 onClick = onConfigure,
                 reduceMotion = reduceMotion,
                 borderColor = M6Colors.SignalAmber,

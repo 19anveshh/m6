@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -362,6 +363,39 @@ fun ScreenTimeDetailScreen(
             }
         }
     ) {
+        item {
+            if (!state.hasUsageAccess) {
+                ObsidianGlassCard(
+                    onClick = { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+                    contentPadding = 14.dp
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Usage Access missing or revoked",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = M6Colors.SignalAmber
+                            )
+                            Text(
+                                text = "Tap here to enable Usage Access for automatic tracking.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = M6Colors.MutedSilver
+                            )
+                        }
+                        Text(
+                            text = "Fix ->",
+                            style = MonoTabularStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                            color = M6Colors.SignalAmber
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             ObsidianGlassCard(contentPadding = 10.dp) {
                 Screen3DGaugeStage(

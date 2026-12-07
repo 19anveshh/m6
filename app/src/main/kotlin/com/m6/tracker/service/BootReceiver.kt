@@ -25,6 +25,7 @@ class BootReceiver : BroadcastReceiver() {
                     )
                 }
                 UsageAlertWorker.schedule(context)
+                RolloverWorker.scheduleNext4Am(context)
             } finally {
                 pendingResult.finish()
             }

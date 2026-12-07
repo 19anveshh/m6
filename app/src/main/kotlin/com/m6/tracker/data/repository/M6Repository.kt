@@ -90,66 +90,70 @@ class M6Repository(
         val lastEvaluated = runCatching { LocalDate.parse(state.lastEvaluatedLogicalDate) }
             .getOrElse { today }
 
-        var consecutiveMisses = state.consecutiveStudyMisses
         if (lastEvaluated.isBefore(today)) {
-            var cursor = lastEvaluated
-            while (cursor.isBefore(today)) {
-                val cursorStr = cursor.toString()
-                val currentLog = getOrCreateLog(
-                    cursorStr,
-                    LogicalDayClock.dayNumberFor(programStart, cursor)
-                )
-                val nextDate = cursor.plusDays(1)
-                val nextStr = nextDate.toString()
-
-                if (!currentLog.isRolledOver) {
-                    val studyRollover = RolloverEngine.computeNextStudyTarget(
-                        yesterdayTargetMinutes = currentLog.studyTargetMinutes,
-                        yesterdayStudiedSeconds = currentLog.studyCompletedSeconds,
-                        previousConsecutiveMisses = consecutiveMisses
+            val seedMap = mutableMapOf<LocalDate, RolloverEngine.RolloverDayRecord>()
+            var probe = lastEvaluated
+            while (!probe.isAfter(today)) {
+                val existing = dao.getDailyLog(probe.toString())
+                if (existing != null) {
+                    seedMap[probe] = RolloverEngine.RolloverDayRecord(
+                        logicalDate = probe,
+                        studyTargetMinutes = existing.studyTargetMinutes,
+                        studyPenaltyMinutes = existing.studyPenaltyMinutes,
+                        studyCompletedSeconds = existing.studyCompletedSeconds,
+                        consecutiveMissesAtEnd = existing.consecutiveMissesAtEnd,
+                        earningTargetInr = existing.earningTargetInr,
+                        earningLoggedInr = existing.earningLoggedInr,
+                        isRolledOver = existing.isRolledOver
                     )
-                    val nextEarningTarget = RolloverEngine.computeNextEarningTarget(
-                        yesterdayTargetInr = currentLog.earningTargetInr,
-                        yesterdayEarnedInr = currentLog.earningLoggedInr
-                    )
-                    consecutiveMisses = studyRollover.newConsecutiveMisses
+                }
+                probe = probe.plusDays(1)
+            }
 
+            val catchUp = RolloverEngine.runCatchUpRollover(
+                existingRecords = seedMap,
+                lastEvaluatedDate = lastEvaluated,
+                currentLogicalDate = today,
+                initialConsecutiveMisses = state.consecutiveStudyMisses
+            )
+
+            catchUp.updatedRecords.forEach { (date, rec) ->
+                val dateStr = date.toString()
+                val existing = dao.getDailyLog(dateStr)
+                if (existing == null) {
                     dao.upsertDailyLog(
-                        currentLog.copy(
-                            isRolledOver = true,
-                            consecutiveMissesAtEnd = consecutiveMisses,
+                        DailyLogEntity(
+                            logicalDate = dateStr,
+                            dayNumber = LogicalDayClock.dayNumberFor(programStart, date),
+                            studyTargetMinutes = rec.studyTargetMinutes,
+                            studyPenaltyMinutes = rec.studyPenaltyMinutes,
+                            studyCompletedSeconds = rec.studyCompletedSeconds,
+                            consecutiveMissesAtEnd = rec.consecutiveMissesAtEnd,
+                            earningTargetInr = rec.earningTargetInr,
+                            earningLoggedInr = rec.earningLoggedInr,
+                            isRolledOver = rec.isRolledOver,
                             updatedAtMillis = nowMillis
                         )
                     )
-
-                    val existingNext = dao.getDailyLog(nextStr)
-                    if (existingNext == null) {
-                        dao.upsertDailyLog(
-                            DailyLogEntity(
-                                logicalDate = nextStr,
-                                dayNumber = LogicalDayClock.dayNumberFor(programStart, nextDate),
-                                studyTargetMinutes = studyRollover.nextTargetMinutes,
-                                studyPenaltyMinutes = studyRollover.penaltyMinutes,
-                                earningTargetInr = nextEarningTarget,
-                                updatedAtMillis = nowMillis
-                            )
+                } else if (existing.isRolledOver != rec.isRolledOver ||
+                    existing.studyTargetMinutes != rec.studyTargetMinutes ||
+                    existing.earningTargetInr != rec.earningTargetInr ||
+                    existing.consecutiveMissesAtEnd != rec.consecutiveMissesAtEnd
+                ) {
+                    dao.upsertDailyLog(
+                        existing.copy(
+                            studyTargetMinutes = rec.studyTargetMinutes,
+                            studyPenaltyMinutes = rec.studyPenaltyMinutes,
+                            consecutiveMissesAtEnd = rec.consecutiveMissesAtEnd,
+                            earningTargetInr = rec.earningTargetInr,
+                            isRolledOver = rec.isRolledOver,
+                            updatedAtMillis = nowMillis
                         )
-                    } else if (!existingNext.isRolledOver) {
-                        dao.upsertDailyLog(
-                            existingNext.copy(
-                                studyTargetMinutes = studyRollover.nextTargetMinutes,
-                                studyPenaltyMinutes = studyRollover.penaltyMinutes,
-                                earningTargetInr = nextEarningTarget,
-                                updatedAtMillis = nowMillis
-                            )
-                        )
-                    }
-                } else {
-                    consecutiveMisses = currentLog.consecutiveMissesAtEnd
+                    )
                 }
-                cursor = nextDate
             }
-            prefs.updateRolloverCursor(todayStr, consecutiveMisses)
+
+            prefs.updateRolloverCursor(todayStr, catchUp.consecutiveStudyMisses)
         }
 
         val todayLog = getOrCreateLog(todayStr, LogicalDayClock.dayNumberFor(programStart, today))
@@ -217,22 +221,42 @@ class M6Repository(
         prefs.startWalkSession(nowMillis, todayLog.logicalDate)
     }
 
-    suspend fun updateWalkStepReading(sensorTotalSteps: Int) {
+    suspend fun updateWalkStepReading(sensorTotalSteps: Int) = mutex.withLock {
         val state = prefs.getSnapshot()
-        if (!state.walkRunning) return
-        if (state.walkInitialSensorSteps < 0) {
-            prefs.updateWalkSteps(initialSensorSteps = sensorTotalSteps, currentSessionSteps = 0)
-        } else {
-            val delta = (sensorTotalSteps - state.walkInitialSensorSteps).coerceAtLeast(0)
-            prefs.updateWalkSteps(initialSensorSteps = -1, currentSessionSteps = delta)
+        if (!state.walkRunning) return@withLock
+        when {
+            state.walkInitialSensorSteps < 0 -> {
+                // First sensor event of this walk session sets baseline
+                prefs.updateWalkSteps(
+                    initialSensorSteps = sensorTotalSteps,
+                    accumulatedBeforeResetSteps = state.walkAccumulatedBeforeResetSteps,
+                    currentSessionSteps = state.walkCurrentSessionSteps
+                )
+            }
+            sensorTotalSteps < state.walkInitialSensorSteps -> {
+                // Phone rebooted mid-walk and hardware TYPE_STEP_COUNTER reset to 0:
+                // preserve prior session steps and re-anchor baseline to current counter.
+                val preserved = state.walkCurrentSessionSteps
+                prefs.updateWalkSteps(
+                    initialSensorSteps = sensorTotalSteps,
+                    accumulatedBeforeResetSteps = preserved,
+                    currentSessionSteps = preserved
+                )
+            }
+            else -> {
+                val delta = sensorTotalSteps - state.walkInitialSensorSteps
+                val totalSessionSteps = (state.walkAccumulatedBeforeResetSteps + delta).coerceAtLeast(0)
+                prefs.updateWalkSteps(
+                    currentSessionSteps = totalSessionSteps
+                )
+            }
         }
     }
 
-    suspend fun incrementWalkStepFallback() {
+    suspend fun incrementWalkStepFallback() = mutex.withLock {
         val state = prefs.getSnapshot()
-        if (!state.walkRunning) return
+        if (!state.walkRunning) return@withLock
         prefs.updateWalkSteps(
-            initialSensorSteps = -1,
             currentSessionSteps = state.walkCurrentSessionSteps + 1
         )
     }

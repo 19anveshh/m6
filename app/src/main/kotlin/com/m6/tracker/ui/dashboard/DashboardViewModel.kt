@@ -1,6 +1,7 @@
 package com.m6.tracker.ui.dashboard
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.m6.tracker.M6Application
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class DashboardUiState(
     val logicalDate: String = "",
     val dayNumber: Int = 1,

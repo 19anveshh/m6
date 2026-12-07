@@ -1,6 +1,7 @@
 package com.m6.tracker.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,7 +35,6 @@ class RolloverAndClockTest {
 
     @Test
     fun `study rollover applies 1_6x then 2_2x and caps at 12 hours`() {
-        // Missed 60 mins on Day 1 -> 360 + 60 * 1.6 = 456m, streak = 1
         val miss1 = RolloverEngine.computeNextStudyTarget(
             yesterdayTargetMinutes = 360,
             yesterdayStudiedSeconds = 300L * 60L,
@@ -44,7 +44,6 @@ class RolloverAndClockTest {
         assertEquals(96, miss1.penaltyMinutes)
         assertEquals(1, miss1.newConsecutiveMisses)
 
-        // Missed 200 mins on Day 2 -> 360 + 200 * 2.2 = 800 -> capped at 720m, streak = 2
         val miss2 = RolloverEngine.computeNextStudyTarget(
             yesterdayTargetMinutes = 456,
             yesterdayStudiedSeconds = 256L * 60L,
@@ -54,7 +53,6 @@ class RolloverAndClockTest {
         assertEquals(360, miss2.penaltyMinutes)
         assertEquals(2, miss2.newConsecutiveMisses)
 
-        // Completing full target resets streak to 0 and target to 360m
         val cleared = RolloverEngine.computeNextStudyTarget(
             yesterdayTargetMinutes = 720,
             yesterdayStudiedSeconds = 720L * 60L,
@@ -71,9 +69,62 @@ class RolloverAndClockTest {
         assertEquals(200, RolloverEngine.computeNextEarningTarget(100, 0))
         assertEquals(400, RolloverEngine.computeNextEarningTarget(200, 0))
         assertEquals(1600, RolloverEngine.computeNextEarningTarget(1000, 0))
-        // Partial: earned 60 out of 100 -> 100 + 40 = 140
         assertEquals(140, RolloverEngine.computeNextEarningTarget(100, 60))
-        // Partial cap check: target 1600, earned 1 -> 100 + 1599 = 1699 -> capped at 1600
         assertEquals(1600, RolloverEngine.computeNextEarningTarget(1600, 1))
+    }
+
+    @Test
+    fun `multi-day catch-up rollover compounds missed days accurately and is idempotent`() {
+        val day1 = LocalDate.of(2026, 12, 1)
+        val day2 = LocalDate.of(2026, 12, 2)
+        val day3 = LocalDate.of(2026, 12, 3)
+        val day4 = LocalDate.of(2026, 12, 4)
+
+        // Day 1: studied 240m of 360m (R = 120m), earned ₹0 of ₹100
+        val seed = mapOf(
+            day1 to RolloverEngine.RolloverDayRecord(
+                logicalDate = day1,
+                studyTargetMinutes = 360,
+                studyCompletedSeconds = 240L * 60L,
+                earningTargetInr = 100,
+                earningLoggedInr = 0
+            )
+        )
+
+        // App reopens on Day 4 (Days 2 & 3 had zero activity while phone was off)
+        val firstRun = RolloverEngine.runCatchUpRollover(
+            existingRecords = seed,
+            lastEvaluatedDate = day1,
+            currentLogicalDate = day4,
+            initialConsecutiveMisses = 0
+        )
+
+        // Day 2: 360 + 120 * 1.6 = 552m, ₹200
+        val recDay2 = firstRun.updatedRecords.getValue(day2)
+        assertEquals(552, recDay2.studyTargetMinutes)
+        assertEquals(200, recDay2.earningTargetInr)
+        assertTrue(recDay2.isRolledOver)
+
+        // Day 3: Day 2 missed completely -> 360 + 552 * 2.2 = 1574 -> capped 720m, ₹400
+        val recDay3 = firstRun.updatedRecords.getValue(day3)
+        assertEquals(720, recDay3.studyTargetMinutes)
+        assertEquals(400, recDay3.earningTargetInr)
+        assertTrue(recDay3.isRolledOver)
+
+        // Day 4: Day 3 missed completely -> capped 720m, ₹800, streak = 3
+        val recDay4 = firstRun.updatedRecords.getValue(day4)
+        assertEquals(720, recDay4.studyTargetMinutes)
+        assertEquals(800, recDay4.earningTargetInr)
+        assertEquals(3, firstRun.consecutiveStudyMisses)
+
+        // Running catch-up a second time (even if called again from day1 or day4) must be idempotent
+        val secondRun = RolloverEngine.runCatchUpRollover(
+            existingRecords = firstRun.updatedRecords,
+            lastEvaluatedDate = day1,
+            currentLogicalDate = day4,
+            initialConsecutiveMisses = 0
+        )
+        assertEquals(firstRun.updatedRecords, secondRun.updatedRecords)
+        assertEquals(3, secondRun.consecutiveStudyMisses)
     }
 }

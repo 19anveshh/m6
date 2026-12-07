@@ -47,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.m6.tracker.domain.LogicalDayClock
@@ -138,9 +142,20 @@ private fun M6Root() {
     val settingsVm: SettingsViewModel = viewModel()
 
     val dashState by dashboardVm.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var splashCompleted by rememberSaveable { mutableStateOf(false) }
     var currentPage by rememberSaveable { mutableStateOf(M6Page.HOME) }
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                dashboardVm.refreshScreenTime()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     BackHandler(enabled = drawerOpen) {
         drawerOpen = false
@@ -330,7 +345,7 @@ private fun TopLeftSlideDrawer(
         Triple(M6Page.HOME, "Home", "Quote"),
         Triple(M6Page.STUDY, "Study Focus", formatHms(state.studyLiveSeconds)),
         Triple(M6Page.WALK, "Dedicated Walk", "${formatMsOrHms(state.walkLiveSeconds)} • ${state.walkLiveSteps} st"),
-        Triple(M6Page.SCREEN_TIME, "Screen Time", formatMinutesCompact(state.screenTimeMinutes)),
+        Triple(M6Page.SCREEN_TIME, "Screen Time", if (state.hasUsageAccess) formatMinutesCompact(state.screenTimeMinutes) else "Allow Access"),
         Triple(M6Page.EARNING, "Daily Earning", "₹${state.earningLoggedInr} / ₹${state.earningTargetInr}"),
         Triple(
             M6Page.SLEEP,

@@ -72,6 +72,28 @@ class BackupManager(
         require(payload.programStartDate.isNotBlank()) {
             "Invalid backup: missing programStartDate."
         }
+        java.time.LocalDate.parse(payload.programStartDate)
+        if (payload.lastEvaluatedLogicalDate.isNotBlank()) {
+            java.time.LocalDate.parse(payload.lastEvaluatedLogicalDate)
+        }
+        val logDates = payload.dailyLogs.map {
+            java.time.LocalDate.parse(it.logicalDate)
+            require(it.studyTargetMinutes in 60..1440) { "Invalid studyTargetMinutes on ${it.logicalDate}" }
+            require(it.earningTargetInr >= 0) { "Invalid earningTargetInr on ${it.logicalDate}" }
+            it.logicalDate
+        }.toSet()
+        require(payload.studySessions.all { it.logicalDate in logDates }) {
+            "Backup integrity error: study session references missing day."
+        }
+        require(payload.walkSessions.all { it.logicalDate in logDates }) {
+            "Backup integrity error: walk session references missing day."
+        }
+        require(payload.earningEntries.all { it.logicalDate in logDates }) {
+            "Backup integrity error: earning entry references missing day."
+        }
+        require(payload.sleepSessions.all { it.logicalDate in logDates }) {
+            "Backup integrity error: sleep session references missing day."
+        }
 
         dao.replaceAllData(
             dailyLogs = payload.dailyLogs,

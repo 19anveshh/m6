@@ -4,6 +4,7 @@ import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.os.Build
 import android.os.Process
 import com.m6.tracker.domain.LogicalDayClock
 
@@ -13,16 +14,26 @@ import com.m6.tracker.domain.LogicalDayClock
  */
 class ScreenTimeTracker(private val context: Context) {
 
+    @Suppress("DEPRECATION")
     fun hasUsageAccessPermission(): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        val mode = appOps.unsafeCheckOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            Process.myUid(),
-            context.packageName
-        )
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+        } else {
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+        }
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
+    @Suppress("DEPRECATION")
     fun getTodayScreenTimeMinutes(nowMillis: Long = System.currentTimeMillis()): Int {
         if (!hasUsageAccessPermission()) return 0
 
@@ -47,13 +58,15 @@ class ScreenTimeTracker(private val context: Context) {
             val ts = event.timeStamp
 
             when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                UsageEvents.Event.ACTIVITY_RESUMED,
+                UsageEvents.Event.MOVE_TO_FOREGROUND -> {
                     if (pkg != m6Package) {
                         activePackages[pkg] = maxOf(ts, dayStartMillis)
                     }
                 }
 
                 UsageEvents.Event.ACTIVITY_PAUSED,
+                UsageEvents.Event.MOVE_TO_BACKGROUND,
                 UsageEvents.Event.ACTIVITY_STOPPED -> {
                     val start = activePackages.remove(pkg)
                     if (start != null && pkg != m6Package && ts > dayStartMillis) {
@@ -65,7 +78,6 @@ class ScreenTimeTracker(private val context: Context) {
                 }
 
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
-                    // Close all active foreground intervals when the display turns off.
                     if (ts > dayStartMillis && activePackages.isNotEmpty()) {
                         for ((openPkg, start) in activePackages) {
                             if (openPkg != m6Package) {
@@ -81,7 +93,7 @@ class ScreenTimeTracker(private val context: Context) {
             }
         }
 
-        // Add any still-open non-M6 package up to nowMillis.
+        // Include live elapsed time for any still-open non-M6 foreground app up to nowMillis.
         for ((openPkg, start) in activePackages) {
             if (openPkg != m6Package) {
                 val boundedStart = maxOf(start, dayStartMillis)
