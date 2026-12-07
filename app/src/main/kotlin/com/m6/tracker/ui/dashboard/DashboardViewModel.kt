@@ -7,10 +7,14 @@ import com.m6.tracker.M6Application
 import com.m6.tracker.data.local.datastore.ActiveTimerState
 import com.m6.tracker.data.local.db.DailyLogEntity
 import com.m6.tracker.data.local.db.EarningEntryEntity
+import com.m6.tracker.data.local.db.SleepSessionEntity
+import com.m6.tracker.data.local.db.StudySessionEntity
+import com.m6.tracker.data.local.db.WalkSessionEntity
 import com.m6.tracker.domain.LogicalDayClock
 import com.m6.tracker.domain.RolloverEngine
 import com.m6.tracker.service.NotificationHelper
 import com.m6.tracker.service.StudyWalkForegroundService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,7 +25,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 data class DashboardUiState(
     val logicalDate: String = "",
@@ -31,9 +34,11 @@ data class DashboardUiState(
     val studyLiveSeconds: Long = 0L,
     val studyRunning: Boolean = false,
     val consecutiveStudyMisses: Int = 0,
+    val todayStudySessions: List<StudySessionEntity> = emptyList(),
     val walkLiveSeconds: Long = 0L,
     val walkLiveSteps: Int = 0,
     val walkRunning: Boolean = false,
+    val todayWalkSessions: List<WalkSessionEntity> = emptyList(),
     val hasUsageAccess: Boolean = false,
     val screenTimeMinutes: Int = 0,
     val earningTargetInr: Int = RolloverEngine.BASE_EARNING_INR,
@@ -42,6 +47,7 @@ data class DashboardUiState(
     val sleepRunning: Boolean = false,
     val sleepLiveElapsedSeconds: Long = 0L,
     val sleepLoggedMinutesToday: Long = 0L,
+    val todaySleepSessions: List<SleepSessionEntity> = emptyList(),
     val reduceMotion: Boolean = false
 )
 
@@ -112,22 +118,29 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private val todayLogFlow = currentLogicalDateFlow.flatMapLatest { date ->
-        repository.observeDailyLog(date)
-    }
+    private val todayLogFlow = currentLogicalDateFlow.flatMapLatest { repository.observeDailyLog(it) }
+    private val todayStudyFlow = currentLogicalDateFlow.flatMapLatest { repository.observeStudySessions(it) }
+    private val todayWalkFlow = currentLogicalDateFlow.flatMapLatest { repository.observeWalkSessions(it) }
+    private val todayEarningsFlow = currentLogicalDateFlow.flatMapLatest { repository.observeEarningEntries(it) }
+    private val todaySleepFlow = currentLogicalDateFlow.flatMapLatest { repository.observeSleepSessions(it) }
 
-    private val todayEarningsFlow = currentLogicalDateFlow.flatMapLatest { date ->
-        repository.observeEarningEntries(date)
+    private val sessionsTupleFlow = combine(
+        todayStudyFlow,
+        todayWalkFlow,
+        todayEarningsFlow,
+        todaySleepFlow
+    ) { study, walk, earn, sleep ->
+        SessionsBundle(study, walk, earn, sleep)
     }
 
     val uiState: StateFlow<DashboardUiState> = combine(
         nowMillisFlow,
         repository.activeTimerState,
         todayLogFlow,
-        todayEarningsFlow,
+        sessionsTupleFlow,
         hasUsageAccessFlow
-    ) { nowMillis, timerState, dailyLog, earnings, hasUsage ->
-        buildUiState(nowMillis, timerState, dailyLog, earnings, hasUsage)
+    ) { nowMillis, timerState, dailyLog, sessions, hasUsage ->
+        buildUiState(nowMillis, timerState, dailyLog, sessions, hasUsage)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
@@ -141,7 +154,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         nowMillis: Long,
         timerState: ActiveTimerState,
         dailyLog: DailyLogEntity?,
-        earnings: List<EarningEntryEntity>,
+        sessions: SessionsBundle,
         hasUsageAccess: Boolean
     ): DashboardUiState {
         val logicalDate = dailyLog?.logicalDate ?: LogicalDayClock.logicalDateStringFor(nowMillis)
@@ -152,24 +165,18 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             val todayStart = LogicalDayClock.logicalDayStartMillis(LogicalDayClock.logicalDateFor(nowMillis))
             val effectiveStart = maxOf(timerState.studySegmentStartMillis, todayStart)
             ((nowMillis - effectiveStart) / 1000L).coerceAtLeast(0L)
-        } else {
-            0L
-        }
+        } else 0L
 
         val walkBaseSeconds = dailyLog?.walkDurationSeconds ?: 0L
         val walkActiveDelta = if (timerState.walkRunning && timerState.walkStartMillis > 0L) {
             ((nowMillis - timerState.walkStartMillis) / 1000L).coerceAtLeast(0L)
-        } else {
-            0L
-        }
+        } else 0L
         val walkStepsTotal = (dailyLog?.walkSteps ?: 0) +
             if (timerState.walkRunning) timerState.walkCurrentSessionSteps else 0
 
         val sleepElapsedSeconds = if (timerState.sleepRunning && timerState.sleepStartMillis > 0L) {
             ((nowMillis - timerState.sleepStartMillis) / 1000L).coerceAtLeast(0L)
-        } else {
-            0L
-        }
+        } else 0L
 
         return DashboardUiState(
             logicalDate = logicalDate,
@@ -179,17 +186,20 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             studyLiveSeconds = studyBaseSeconds + studyActiveDelta,
             studyRunning = timerState.studyRunning,
             consecutiveStudyMisses = timerState.consecutiveStudyMisses,
+            todayStudySessions = sessions.study,
             walkLiveSeconds = walkBaseSeconds + walkActiveDelta,
             walkLiveSteps = walkStepsTotal,
             walkRunning = timerState.walkRunning,
+            todayWalkSessions = sessions.walk,
             hasUsageAccess = hasUsageAccess,
             screenTimeMinutes = dailyLog?.screenTimeMinutes ?: 0,
             earningTargetInr = dailyLog?.earningTargetInr ?: RolloverEngine.BASE_EARNING_INR,
             earningLoggedInr = dailyLog?.earningLoggedInr ?: 0,
-            todayEarnings = earnings,
+            todayEarnings = sessions.earnings,
             sleepRunning = timerState.sleepRunning,
             sleepLiveElapsedSeconds = sleepElapsedSeconds,
             sleepLoggedMinutesToday = dailyLog?.sleepDurationMinutes ?: 0L,
+            todaySleepSessions = sessions.sleep,
             reduceMotion = timerState.reduceMotionOverride
         )
     }
@@ -227,4 +237,11 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
     }
+
+    private data class SessionsBundle(
+        val study: List<StudySessionEntity>,
+        val walk: List<WalkSessionEntity>,
+        val earnings: List<EarningEntryEntity>,
+        val sleep: List<SleepSessionEntity>
+    )
 }

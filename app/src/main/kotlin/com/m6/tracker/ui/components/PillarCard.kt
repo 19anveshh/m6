@@ -50,6 +50,7 @@ fun PillarCard(
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
     isActive: Boolean = false,
+    activeColor: Color = M6Colors.SolarOrange,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val context = LocalContext.current
@@ -60,10 +61,10 @@ fun PillarCard(
             .fillMaxWidth()
             .staggeredEntrance(index = index, reduceMotion = reduceMotion),
         color = M6Colors.CardSurface,
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(10.dp),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isActive) M6Colors.AcidLime.copy(alpha = 0.65f) else M6Colors.Hairline
+            color = if (isActive) activeColor.copy(alpha = 0.7f) else M6Colors.Hairline
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -77,7 +78,7 @@ fun PillarCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (isActive) {
-                        ActiveBeaconDot(skipMotion = skipMotion)
+                        ActiveBeaconDot(color = activeColor, skipMotion = skipMotion)
                     }
                     Text(
                         text = title.uppercase(),
@@ -86,9 +87,9 @@ fun PillarCard(
                     )
                 }
                 Surface(
-                    color = badgeColor.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(2.dp),
-                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.35f))
+                    color = badgeColor.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(4.dp),
+                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.4f))
                 ) {
                     Text(
                         text = badgeText,
@@ -105,12 +106,12 @@ fun PillarCard(
 }
 
 @Composable
-private fun ActiveBeaconDot(skipMotion: Boolean) {
+fun ActiveBeaconDot(color: Color, skipMotion: Boolean) {
     if (skipMotion) {
         Box(
             modifier = Modifier
-                .size(6.dp)
-                .background(M6Colors.AcidLime, CircleShape)
+                .size(7.dp)
+                .background(color, CircleShape)
         )
         return
     }
@@ -118,7 +119,7 @@ private fun ActiveBeaconDot(skipMotion: Boolean) {
     val transition = rememberInfiniteTransition(label = "activeBeacon")
     val pulseScale by transition.animateFloat(
         initialValue = 0.85f,
-        targetValue = 1.35f,
+        targetValue = 1.4f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 900, easing = M6EaseOutExpo),
             repeatMode = RepeatMode.Reverse
@@ -137,20 +138,16 @@ private fun ActiveBeaconDot(skipMotion: Boolean) {
 
     Box(
         modifier = Modifier
-            .size(6.dp)
+            .size(7.dp)
             .graphicsLayer {
                 scaleX = pulseScale
                 scaleY = pulseScale
                 alpha = pulseAlpha
             }
-            .background(M6Colors.AcidLime, CircleShape)
+            .background(color, CircleShape)
     )
 }
 
-/**
- * Signature Motion Moment #4:
- * GPU-composited progress bar using scaleX + TransformOrigin(0f, 0.5f) so no layout passes occur.
- */
 @Composable
 fun GpuProgressBar(
     progress: Float,
@@ -168,18 +165,18 @@ fun GpuProgressBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(4.dp)
-            .background(M6Colors.Hairline, RoundedCornerShape(2.dp))
+            .height(5.dp)
+            .background(M6Colors.Hairline, RoundedCornerShape(3.dp))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(4.dp)
+                .height(5.dp)
                 .graphicsLayer {
                     scaleX = animatedProgress
                     transformOrigin = TransformOrigin(0f, 0.5f)
                 }
-                .background(fillColor, RoundedCornerShape(2.dp))
+                .background(fillColor, RoundedCornerShape(3.dp))
         )
     }
 }
@@ -190,7 +187,7 @@ fun TactilePrimaryButton(
     onClick: () -> Unit,
     reduceMotion: Boolean,
     modifier: Modifier = Modifier,
-    containerColor: Color = M6Colors.AcidLime,
+    containerColor: Color = M6Colors.SolarOrange,
     contentColor: Color = M6Colors.OledBlack
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -201,8 +198,8 @@ fun TactilePrimaryButton(
             containerColor = containerColor,
             contentColor = contentColor
         ),
-        shape = RoundedCornerShape(4.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(10.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         modifier = modifier.tactilePress(interactionSource, reduceMotion)
     ) {
         Text(
@@ -226,8 +223,8 @@ fun TactileOutlinedButton(
         onClick = onClick,
         interactionSource = interactionSource,
         border = BorderStroke(1.dp, borderColor),
-        shape = RoundedCornerShape(4.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(10.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         modifier = modifier.tactilePress(interactionSource, reduceMotion)
     ) {
         Text(

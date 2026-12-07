@@ -9,8 +9,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -36,10 +42,17 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.m6.tracker.ui.components.M6EaseOutExpo
 import com.m6.tracker.ui.dashboard.DashboardScreen
 import com.m6.tracker.ui.dashboard.DashboardViewModel
+import com.m6.tracker.ui.dashboard.PillarDestination
 import com.m6.tracker.ui.history.HistoryScreen
 import com.m6.tracker.ui.history.HistoryViewModel
+import com.m6.tracker.ui.pillars.EarningDetailScreen
+import com.m6.tracker.ui.pillars.ScreenTimeDetailScreen
+import com.m6.tracker.ui.pillars.SleepDetailScreen
+import com.m6.tracker.ui.pillars.StudyDetailScreen
+import com.m6.tracker.ui.pillars.WalkDetailScreen
 import com.m6.tracker.ui.settings.SettingsScreen
 import com.m6.tracker.ui.settings.SettingsViewModel
 import com.m6.tracker.ui.splash.SplashOverlay
@@ -47,7 +60,7 @@ import com.m6.tracker.ui.theme.M6Colors
 import com.m6.tracker.ui.theme.M6Theme
 
 enum class M6Tab(val label: String) {
-    TODAY("Today"),
+    HUB("Hub"),
     HISTORY("180 Days"),
     SETTINGS("Backup")
 }
@@ -91,13 +104,14 @@ private fun M6Root() {
 
     val dashState by dashboardVm.uiState.collectAsStateWithLifecycle()
     var splashCompleted by rememberSaveable { mutableStateOf(false) }
-    var currentTab by rememberSaveable { mutableStateOf(M6Tab.TODAY) }
+    var currentTab by rememberSaveable { mutableStateOf(M6Tab.HUB) }
+    var activePillar by rememberSaveable { mutableStateOf<PillarDestination?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = M6Colors.OledBlack,
             bottomBar = {
-                if (splashCompleted) {
+                if (splashCompleted && activePillar == null) {
                     Box {
                         HorizontalDivider(color = M6Colors.Hairline, thickness = 1.dp)
                         NavigationBar(
@@ -106,7 +120,7 @@ private fun M6Root() {
                         ) {
                             M6Tab.entries.forEach { tab ->
                                 val icon = when (tab) {
-                                    M6Tab.TODAY -> Icons.Outlined.Dashboard
+                                    M6Tab.HUB -> Icons.Outlined.Dashboard
                                     M6Tab.HISTORY -> Icons.Outlined.CalendarMonth
                                     M6Tab.SETTINGS -> Icons.Outlined.Settings
                                 }
@@ -116,8 +130,8 @@ private fun M6Root() {
                                     icon = { Icon(imageVector = icon, contentDescription = tab.label) },
                                     label = { Text(tab.label) },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = M6Colors.AcidLime,
-                                        selectedTextColor = M6Colors.AcidLime,
+                                        selectedIconColor = M6Colors.SolarOrange,
+                                        selectedTextColor = M6Colors.SolarOrange,
                                         unselectedIconColor = M6Colors.MutedSilver,
                                         unselectedTextColor = M6Colors.MutedSilver,
                                         indicatorColor = M6Colors.CardElevated
@@ -130,15 +144,62 @@ private fun M6Root() {
             }
         ) { innerPadding ->
             val contentModifier = Modifier.padding(innerPadding)
-            Crossfade(
-                targetState = currentTab,
-                animationSpec = tween(durationMillis = if (dashState.reduceMotion) 0 else 180),
-                label = "tabCrossfade"
-            ) { tab ->
-                when (tab) {
-                    M6Tab.TODAY -> DashboardScreen(viewModel = dashboardVm, modifier = contentModifier)
-                    M6Tab.HISTORY -> HistoryScreen(viewModel = historyVm, modifier = contentModifier)
-                    M6Tab.SETTINGS -> SettingsScreen(viewModel = settingsVm, modifier = contentModifier)
+
+            AnimatedContent(
+                targetState = activePillar,
+                modifier = contentModifier,
+                transitionSpec = {
+                    val dur = if (dashState.reduceMotion) 0 else 280
+                    if (targetState != null) {
+                        (slideInHorizontally(tween(dur, easing = M6EaseOutExpo)) { it / 3 } +
+                            fadeIn(tween(dur))) togetherWith
+                            fadeOut(tween(dur / 2))
+                    } else {
+                        fadeIn(tween(dur)) togetherWith
+                            (slideOutHorizontally(tween(dur, easing = M6EaseOutExpo)) { it / 3 } +
+                                fadeOut(tween(dur)))
+                    }
+                },
+                label = "pillarDetailTransition"
+            ) { pillar ->
+                if (pillar != null) {
+                    when (pillar) {
+                        PillarDestination.STUDY -> StudyDetailScreen(
+                            viewModel = dashboardVm,
+                            onBack = { activePillar = null }
+                        )
+                        PillarDestination.WALK -> WalkDetailScreen(
+                            viewModel = dashboardVm,
+                            onBack = { activePillar = null }
+                        )
+                        PillarDestination.SCREEN_TIME -> ScreenTimeDetailScreen(
+                            viewModel = dashboardVm,
+                            onBack = { activePillar = null }
+                        )
+                        PillarDestination.EARNING -> EarningDetailScreen(
+                            viewModel = dashboardVm,
+                            onBack = { activePillar = null }
+                        )
+                        PillarDestination.SLEEP -> SleepDetailScreen(
+                            viewModel = dashboardVm,
+                            onBack = { activePillar = null }
+                        )
+                    }
+                } else {
+                    Crossfade(
+                        targetState = currentTab,
+                        animationSpec = tween(durationMillis = if (dashState.reduceMotion) 0 else 180),
+                        label = "tabCrossfade"
+                    ) { tab ->
+                        when (tab) {
+                            M6Tab.HUB -> DashboardScreen(
+                                viewModel = dashboardVm,
+                                onOpenPillar = { activePillar = it }
+                            )
+                            M6Tab.HISTORY -> HistoryScreen(viewModel = historyVm)
+                            M6Tab.SETTINGS -> SettingsScreen(viewModel = settingsVm)
+                        }
+                    }
                 }
             }
         }

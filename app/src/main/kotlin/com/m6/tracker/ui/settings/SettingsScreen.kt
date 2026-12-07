@@ -108,11 +108,11 @@ fun SettingsScreen(
 
         if (state.statusMessage != null) {
             item {
-                val color = if (state.isError) M6Colors.AlertRed else M6Colors.AcidLime
+                val color = if (state.isError) M6Colors.AlertRed else M6Colors.EmeraldMint
                 Surface(
-                    color = color.copy(alpha = 0.10f),
-                    shape = RoundedCornerShape(4.dp),
-                    border = BorderStroke(1.dp, color.copy(alpha = 0.4f)),
+                    color = color.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -136,7 +136,6 @@ fun SettingsScreen(
             }
         }
 
-        // Local JSON Backup
         item {
             SettingsCard(title = "LOCAL DATA BACKUP (JSON)") {
                 Text(
@@ -152,6 +151,7 @@ fun SettingsScreen(
                         exportLauncher.launch("m6_backup_$today.json")
                     },
                     reduceMotion = state.reduceMotionOverride,
+                    containerColor = M6Colors.SolarOrange,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -159,12 +159,13 @@ fun SettingsScreen(
                     text = "Import Backup (JSON)",
                     onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
                     reduceMotion = state.reduceMotionOverride,
+                    borderColor = M6Colors.ElectricCyan.copy(alpha = 0.6f),
+                    textColor = M6Colors.ElectricCyan,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        // Permissions
         item {
             SettingsCard(title = "PERMISSIONS & SENSORS") {
                 PermissionRow(
@@ -206,7 +207,6 @@ fun SettingsScreen(
             }
         }
 
-        // Program & Motion Preferences
         item {
             SettingsCard(title = "PROGRAM & MOTION") {
                 Row(
@@ -223,7 +223,7 @@ fun SettingsScreen(
                         Text(
                             text = state.programStartDate.ifBlank { "Today" },
                             style = MaterialTheme.typography.labelSmall,
-                            color = M6Colors.AcidLime
+                            color = M6Colors.ElectricCyan
                         )
                     }
                     TactileOutlinedButton(
@@ -247,7 +247,7 @@ fun SettingsScreen(
                             color = M6Colors.BoneText
                         )
                         Text(
-                            text = "Skips splash boom & entrance animations",
+                            text = "Skips splash shockwave & entrance animations",
                             style = MaterialTheme.typography.bodyMedium,
                             color = M6Colors.MutedSilver
                         )
@@ -257,14 +257,13 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.setReduceMotionOverride(it) },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = M6Colors.OledBlack,
-                            checkedTrackColor = M6Colors.AcidLime
+                            checkedTrackColor = M6Colors.SolarOrange
                         )
                     )
                 }
             }
         }
 
-        // Offline Pledge
         item {
             SettingsCard(title = "OFFLINE GUARANTEE") {
                 Text(
@@ -296,7 +295,7 @@ fun SettingsScreen(
                         pendingImportUri = null
                     }
                 ) {
-                    Text("RESTORE", color = M6Colors.AcidLime)
+                    Text("RESTORE", color = M6Colors.SolarOrange)
                 }
             },
             dismissButton = {
@@ -320,7 +319,7 @@ fun SettingsScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text("SET DAY 1", color = M6Colors.AcidLime)
+                    Text("SET DAY 1", color = M6Colors.SolarOrange)
                 }
             },
             dismissButton = {
@@ -341,7 +340,7 @@ private fun SettingsCard(
 ) {
     Surface(
         color = M6Colors.CardSurface,
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, M6Colors.Hairline),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -378,7 +377,7 @@ private fun PermissionRow(
             Text(
                 text = if (granted) "GRANTED" else "NOT GRANTED",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (granted) M6Colors.AcidLime else M6Colors.SignalAmber
+                color = if (granted) M6Colors.EmeraldMint else M6Colors.SignalAmber
             )
         }
         if (!granted) {

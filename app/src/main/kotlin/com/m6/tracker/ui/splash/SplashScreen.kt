@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -41,12 +42,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Signature Motion Moment #1:
- * Studio kinetic opening for "Me vs Me":
- * 1. Hairline tactical sweep + M6 kicker
- * 2. Dual "Me" confrontation sliding in from left/right around a spring-punched "vs"
- * 3. Tension hold with subtle prime ring
- * 4. Boom dissolve: radial shockwave ring + radial ticks + outward typography burst
+ * Signature Motion Moment #1 (Solar Telemetry):
+ * "Me vs Me" 5-beat studio kinetic confrontation + dual SolarOrange / ElectricCyan shockwave.
  */
 @Composable
 fun SplashOverlay(
@@ -60,8 +57,8 @@ fun SplashOverlay(
     val kickerY = remember { Animatable(if (skipMotion) 0f else 18f) }
     val lineScale = remember { Animatable(if (skipMotion) 1f else 0f) }
 
-    val leftMeOffset = remember { Animatable(if (skipMotion) 0f else -72f) }
-    val rightMeOffset = remember { Animatable(if (skipMotion) 0f else 72f) }
+    val leftMeOffset = remember { Animatable(if (skipMotion) 0f else -76f) }
+    val rightMeOffset = remember { Animatable(if (skipMotion) 0f else 76f) }
     val wordsAlpha = remember { Animatable(if (skipMotion) 1f else 0f) }
 
     val vsScale = remember { Animatable(if (skipMotion) 1f else 0.4f) }
@@ -75,38 +72,26 @@ fun SplashOverlay(
 
     LaunchedEffect(skipMotion) {
         if (skipMotion) {
-            delay(480L)
+            delay(460L)
             onFinished()
             return@LaunchedEffect
         }
 
-        // Beat 1: Tactical crosshair line + M6 kicker
+        // Beat 1: Tactical baseline + M6 // 180 kicker
         coroutineScope {
-            launch {
-                lineScale.animateTo(1f, tween(durationMillis = 360, easing = M6EaseOutExpo))
-            }
-            launch {
-                kickerAlpha.animateTo(1f, tween(durationMillis = 320, easing = M6EaseOutExpo))
-            }
-            launch {
-                kickerY.animateTo(0f, tween(durationMillis = 320, easing = M6EaseOutExpo))
-            }
+            launch { lineScale.animateTo(1f, tween(360, easing = M6EaseOutExpo)) }
+            launch { kickerAlpha.animateTo(1f, tween(320, easing = M6EaseOutExpo)) }
+            launch { kickerY.animateTo(0f, tween(320, easing = M6EaseOutExpo)) }
         }
 
-        // Beat 2: "Me" <- -> "Me" kinetic confrontation + "vs" spring lock
+        // Beat 2: Dual "Me" confrontation + spring-punched "vs"
         coroutineScope {
-            launch {
-                wordsAlpha.animateTo(1f, tween(durationMillis = 420, easing = M6EaseOutExpo))
-            }
-            launch {
-                leftMeOffset.animateTo(0f, tween(durationMillis = 520, easing = M6EaseOutExpo))
-            }
-            launch {
-                rightMeOffset.animateTo(0f, tween(durationMillis = 520, easing = M6EaseOutExpo))
-            }
+            launch { wordsAlpha.animateTo(1f, tween(420, easing = M6EaseOutExpo)) }
+            launch { leftMeOffset.animateTo(0f, tween(520, easing = M6EaseOutExpo)) }
+            launch { rightMeOffset.animateTo(0f, tween(520, easing = M6EaseOutExpo)) }
             launch {
                 delay(140L)
-                vsAlpha.animateTo(1f, tween(durationMillis = 200))
+                vsAlpha.animateTo(1f, tween(200))
             }
             launch {
                 delay(140L)
@@ -120,30 +105,20 @@ fun SplashOverlay(
             }
         }
 
-        // Beat 3: High-tension hold
-        delay(720L)
+        // Beat 3: Tension hold
+        delay(680L)
 
-        // Beat 4: Boom dissolve + radial shockwave burst
+        // Beat 4: Boom dissolve + SolarOrange / ElectricCyan radial shockwave
         coroutineScope {
             launch {
-                shockwaveAlpha.snapTo(0.9f)
-                shockwaveAlpha.animateTo(0f, tween(durationMillis = 620, easing = M6EaseOutExpo))
+                shockwaveAlpha.snapTo(0.92f)
+                shockwaveAlpha.animateTo(0f, tween(620, easing = M6EaseOutExpo))
             }
-            launch {
-                shockwaveProgress.animateTo(1f, tween(durationMillis = 620, easing = M6EaseOutExpo))
-            }
-            launch {
-                groupScale.animateTo(1.26f, tween(durationMillis = 600, easing = M6EaseOutExpo))
-            }
-            launch {
-                leftMeOffset.animateTo(-28f, tween(durationMillis = 600, easing = M6EaseOutExpo))
-            }
-            launch {
-                rightMeOffset.animateTo(28f, tween(durationMillis = 600, easing = M6EaseOutExpo))
-            }
-            launch {
-                groupAlpha.animateTo(0f, tween(durationMillis = 580, easing = M6EaseOutExpo))
-            }
+            launch { shockwaveProgress.animateTo(1f, tween(620, easing = M6EaseOutExpo)) }
+            launch { groupScale.animateTo(1.26f, tween(600, easing = M6EaseOutExpo)) }
+            launch { leftMeOffset.animateTo(-28f, tween(600, easing = M6EaseOutExpo)) }
+            launch { rightMeOffset.animateTo(28f, tween(600, easing = M6EaseOutExpo)) }
+            launch { groupAlpha.animateTo(0f, tween(580, easing = M6EaseOutExpo)) }
         }
 
         onFinished()
@@ -155,7 +130,6 @@ fun SplashOverlay(
             .background(M6Colors.OledBlack),
         contentAlignment = Alignment.Center
     ) {
-        // GPU-drawn radial shockwave & tactical ticks
         Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val p = shockwaveProgress.value
@@ -163,32 +137,35 @@ fun SplashOverlay(
 
             if (sAlpha > 0.01f) {
                 val baseRadius = size.minDimension * 0.14f
-                val maxRadius = size.minDimension * 0.56f
+                val maxRadius = size.minDimension * 0.58f
                 val currentRadius = baseRadius + (maxRadius - baseRadius) * p
 
+                // Primary Solar Orange shockwave ring
                 drawCircle(
-                    color = M6Colors.AcidLime.copy(alpha = sAlpha * 0.75f),
+                    color = M6Colors.SolarOrange.copy(alpha = sAlpha * 0.8f),
                     radius = currentRadius,
                     center = center,
                     style = Stroke(width = (3.dp.toPx() * (1f - p * 0.6f)).coerceAtLeast(1f))
                 )
 
+                // Echo Electric Cyan inner ring
                 drawCircle(
-                    color = M6Colors.BoneText.copy(alpha = sAlpha * 0.35f),
+                    color = M6Colors.ElectricCyan.copy(alpha = sAlpha * 0.45f),
                     radius = currentRadius * 0.72f,
                     center = center,
-                    style = Stroke(width = 1.dp.toPx())
+                    style = Stroke(width = 1.5.dp.toPx())
                 )
 
-                // 8 crisp radial kinetic ticks
+                // 8 radial telemetry burst ticks
                 val innerR = currentRadius * 0.85f
                 val outerR = currentRadius + 16.dp.toPx() * (1f - p * 0.5f)
                 for (i in 0 until 8) {
                     val angle = Math.toRadians((i * 45).toDouble())
                     val cosA = cos(angle).toFloat()
                     val sinA = sin(angle).toFloat()
+                    val tickColor = if (i % 2 == 0) M6Colors.SolarOrange else M6Colors.ElectricCyan
                     drawLine(
-                        color = M6Colors.AcidLime.copy(alpha = sAlpha * 0.8f),
+                        color = tickColor.copy(alpha = sAlpha * 0.85f),
                         start = Offset(center.x + innerR * cosA, center.y + innerR * sinA),
                         end = Offset(center.x + outerR * cosA, center.y + outerR * sinA),
                         strokeWidth = 1.5.dp.toPx(),
@@ -248,7 +225,7 @@ fun SplashOverlay(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.sp
                     ),
-                    color = M6Colors.AcidLime,
+                    color = M6Colors.SolarOrange,
                     modifier = Modifier.graphicsLayer {
                         alpha = vsAlpha.value
                         scaleX = vsScale.value
@@ -275,16 +252,19 @@ fun SplashOverlay(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Razor-thin kinetic baseline sweep
             Box(
                 modifier = Modifier
-                    .width(156.dp)
-                    .height(1.5.dp)
+                    .width(164.dp)
+                    .height(2.dp)
                     .graphicsLayer {
                         scaleX = lineScale.value
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
                     }
-                    .background(M6Colors.AcidLime.copy(alpha = 0.75f))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(M6Colors.SolarOrange, M6Colors.ElectricCyan)
+                        )
+                    )
             )
         }
     }

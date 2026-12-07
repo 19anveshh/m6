@@ -72,11 +72,10 @@ fun HistoryScreen(
             }
         }
 
-        // 180-day Heatmap Card (15 columns x 12 rows = 180 days)
         item {
             Surface(
                 color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(4.dp),
+                shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, M6Colors.Hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -105,7 +104,7 @@ fun HistoryScreen(
                                 rowCells.forEach { cell ->
                                     val fillColor = heatmapCellColor(cell)
                                     val borderColor = when {
-                                        cell.isToday -> M6Colors.BoneText
+                                        cell.isToday -> M6Colors.SolarOrange
                                         cell.isFuture -> M6Colors.Hairline
                                         else -> Color.Transparent
                                     }
@@ -113,12 +112,12 @@ fun HistoryScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .aspectRatio(1f)
-                                            .clip(RoundedCornerShape(2.dp))
+                                            .clip(RoundedCornerShape(3.dp))
                                             .background(fillColor)
                                             .border(
                                                 width = if (cell.isToday || cell.isFuture) 1.dp else 0.dp,
                                                 color = borderColor,
-                                                shape = RoundedCornerShape(2.dp)
+                                                shape = RoundedCornerShape(3.dp)
                                             )
                                             .clickable(enabled = !cell.isFuture || cell.log != null) {
                                                 selectedCell = cell
@@ -144,12 +143,12 @@ fun HistoryScreen(
             item {
                 Surface(
                     color = M6Colors.CardSurface,
-                    shape = RoundedCornerShape(4.dp),
+                    shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, M6Colors.Hairline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "No daily logs recorded yet. Start today's Study or Walk timer from the Today tab.",
+                        text = "No daily logs recorded yet. Open Study or Walk on the Hub tab to start Day 1.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = M6Colors.MutedSilver,
                         modifier = Modifier.padding(16.dp)
@@ -195,31 +194,31 @@ private fun HeatmapLegend() {
     ) {
         Text("0", style = MaterialTheme.typography.labelSmall, color = M6Colors.DimSilver)
         listOf(
-            Color(0xFF161616),
-            Color(0xFF333D14),
-            Color(0xFF668014),
-            Color(0xFF99C408),
-            M6Colors.AcidLime
+            Color(0xFF141820),
+            Color(0xFF1E3A5F),
+            Color(0xFF0284C7),
+            M6Colors.ElectricCyan,
+            M6Colors.SolarOrange
         ).forEach { color ->
             Box(
                 modifier = Modifier
                     .size(8.dp)
-                    .background(color, RoundedCornerShape(1.dp))
+                    .background(color, RoundedCornerShape(2.dp))
             )
         }
-        Text("5", style = MaterialTheme.typography.labelSmall, color = M6Colors.AcidLime)
+        Text("5", style = MaterialTheme.typography.labelSmall, color = M6Colors.SolarOrange)
     }
 }
 
 private fun heatmapCellColor(cell: HeatmapCell): Color {
-    if (cell.isFuture) return Color(0xFF090909)
-    val log = cell.log ?: return Color(0xFF161616)
+    if (cell.isFuture) return Color(0xFF080A0D)
+    val log = cell.log ?: return Color(0xFF141820)
     return when (log.completedPillarsCount()) {
-        0 -> Color(0xFF1A1A1A)
-        1, 2 -> Color(0xFF333D14)
-        3 -> Color(0xFF668014)
-        4 -> Color(0xFF99C408)
-        else -> M6Colors.AcidLime
+        0 -> Color(0xFF141820)
+        1, 2 -> Color(0xFF1E3A5F)
+        3 -> Color(0xFF0284C7)
+        4 -> M6Colors.ElectricCyan
+        else -> M6Colors.SolarOrange
     }
 }
 
@@ -234,7 +233,7 @@ private fun DailyLogRowCard(
 
     Surface(
         color = M6Colors.CardSurface,
-        shape = RoundedCornerShape(4.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, M6Colors.Hairline),
         modifier = Modifier
             .fillMaxWidth()
@@ -254,7 +253,7 @@ private fun DailyLogRowCard(
                 Text(
                     text = "$pillars / 5",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (pillars == 5) M6Colors.AcidLime else M6Colors.MutedSilver
+                    color = if (pillars == 5) M6Colors.EmeraldMint else M6Colors.MutedSilver
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -335,7 +334,7 @@ private fun DetailMetricRow(
         Text(
             text = value,
             style = MonoTabularStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-            color = if (done) M6Colors.AcidLime else M6Colors.BoneText
+            color = if (done) M6Colors.EmeraldMint else M6Colors.BoneText
         )
     }
 }

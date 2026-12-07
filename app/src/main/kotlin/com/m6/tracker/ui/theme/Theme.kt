@@ -5,11 +5,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
 private val M6DarkColorScheme = darkColorScheme(
-    primary = M6Colors.AcidLime,
+    primary = M6Colors.SolarOrange,
     onPrimary = M6Colors.OledBlack,
-    secondary = M6Colors.BoneText,
+    secondary = M6Colors.ElectricCyan,
     onSecondary = M6Colors.OledBlack,
-    tertiary = M6Colors.SignalAmber,
+    tertiary = M6Colors.EmeraldMint,
     background = M6Colors.OledBlack,
     onBackground = M6Colors.BoneText,
     surface = M6Colors.CardSurface,
