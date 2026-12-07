@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -47,9 +46,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.m6.tracker.domain.RolloverEngine
-import com.m6.tracker.ui.components.KineticTelemetryRing
-import com.m6.tracker.ui.components.ScreenTimeGaugeCanvas
-import com.m6.tracker.ui.components.SleepDialCanvas
+import com.m6.tracker.ui.components.GlassArcRing
+import com.m6.tracker.ui.components.ObsidianGlassCard
 import com.m6.tracker.ui.components.TactileOutlinedButton
 import com.m6.tracker.ui.components.TactilePrimaryButton
 import com.m6.tracker.ui.components.WalkPulseWaveCanvas
@@ -66,8 +64,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 private fun PillarPageScaffold(
     title: String,
-    subtitle: String,
-    accent: Color,
+    dayLabel: String,
     onBack: () -> Unit,
     bottomCta: (@Composable () -> Unit)? = null,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
@@ -78,46 +75,61 @@ private fun PillarPageScaffold(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back",
-                    tint = M6Colors.BoneText
-                )
+            Surface(
+                onClick = onBack,
+                color = M6Colors.CardSurface,
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, M6Colors.Hairline)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back",
+                        tint = M6Colors.BoneText
+                    )
+                    Text(
+                        text = "Back",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = M6Colors.BoneText
+                    )
+                }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title.uppercase(),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = M6Colors.BoneText
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent
-                )
-            }
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = M6Colors.BoneText
+            )
+
+            Text(
+                text = dayLabel,
+                style = MonoTabularStyle.copy(fontSize = 12.sp),
+                color = M6Colors.MutedSilver
+            )
         }
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             content = content
         )
 
         if (bottomCta != null) {
-            Surface(
-                color = M6Colors.OledBlack,
-                border = BorderStroke(1.dp, M6Colors.Hairline),
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                    bottomCta()
-                }
+                bottomCta()
             }
         }
     }
@@ -133,12 +145,11 @@ fun StudyDetailScreen(
     val remainingSec = (targetSec - state.studyLiveSeconds).coerceAtLeast(0L)
     val done = remainingSec == 0L
     val progress = if (targetSec > 0L) state.studyLiveSeconds.toFloat() / targetSec.toFloat() else 0f
-    val accent = if (done) M6Colors.EmeraldMint else M6Colors.SolarOrange
+    val accent = if (done) M6Colors.EmeraldMint else M6Colors.PureWhite
 
     PillarPageScaffold(
-        title = "01 / Study Focus",
-        subtitle = if (done) "TARGET CLEARED" else if (state.studyRunning) "TIMER RUNNING" else "6H DAILY + ROLLOVER",
-        accent = accent,
+        title = "Study Focus",
+        dayLabel = "Day ${state.dayNumber}",
         onBack = onBack,
         bottomCta = {
             TactilePrimaryButton(
@@ -149,7 +160,7 @@ fun StudyDetailScreen(
                 },
                 onClick = { viewModel.toggleStudy() },
                 reduceMotion = state.reduceMotion,
-                containerColor = if (state.studyRunning) M6Colors.SignalAmber else M6Colors.SolarOrange,
+                containerColor = if (state.studyRunning) M6Colors.SignalAmber else M6Colors.PureWhite,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -158,25 +169,27 @@ fun StudyDetailScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                KineticTelemetryRing(
+                GlassArcRing(
                     progress = progress,
-                    accentColor = accent,
+                    arcColor = accent,
                     isActive = state.studyRunning,
-                    reduceMotion = state.reduceMotion
+                    reduceMotion = state.reduceMotion,
+                    size = 224.dp,
+                    strokeWidth = 10.dp
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = formatHms(state.studyLiveSeconds),
-                            style = MonoTabularStyle.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
-                            color = if (state.studyRunning || done) accent else M6Colors.BoneText
+                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
+                            color = accent
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (done) "DONE" else "LEFT ${formatHms(remainingSec)}",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = if (done) "Target cleared" else "Left ${formatHms(remainingSec)}",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = M6Colors.MutedSilver
                         )
                     }
@@ -185,45 +198,32 @@ fun StudyDetailScreen(
         }
 
         item {
-            Surface(
-                color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, M6Colors.Hairline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "ROLLOVER & PENALTY MATH",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = M6Colors.MutedSilver
-                    )
-                    MetricRow("Base Daily Target", "6h 00m", M6Colors.BoneText)
-                    MetricRow(
-                        "Carried Penalty",
-                        if (state.studyPenaltyMinutes > 0) "+${formatMinutesCompact(state.studyPenaltyMinutes)}" else "0h 00m",
-                        if (state.studyPenaltyMinutes > 0) M6Colors.SignalAmber else M6Colors.EmeraldMint
-                    )
-                    MetricRow(
-                        "Today Cap Target (Max 12h)",
-                        formatMinutesCompact(state.studyTargetMinutes),
-                        accent
-                    )
-                    MetricRow(
-                        "Consecutive Miss Streak",
-                        if (state.consecutiveStudyMisses == 0) "0 (Reset)" else "${state.consecutiveStudyMisses} (${if (state.consecutiveStudyMisses == 1) "1.6x" else "2.2x"})",
-                        if (state.consecutiveStudyMisses > 0) M6Colors.AlertRed else M6Colors.EmeraldMint
-                    )
-                }
+            ObsidianGlassCard(contentPadding = 16.dp) {
+                Text(
+                    text = "Rollover breakdown",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = M6Colors.BoneText
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                MetricRow("Base daily goal", "6h 00m", M6Colors.BoneText)
+                MetricRow(
+                    "Penalty carried",
+                    if (state.studyPenaltyMinutes > 0) "+${formatMinutesCompact(state.studyPenaltyMinutes)}" else "None",
+                    if (state.studyPenaltyMinutes > 0) M6Colors.SignalAmber else M6Colors.EmeraldMint
+                )
+                MetricRow("Today cap (max 12h)", formatMinutesCompact(state.studyTargetMinutes), accent)
+                MetricRow(
+                    "Miss streak",
+                    if (state.consecutiveStudyMisses == 0) "0 (Reset)" else "${state.consecutiveStudyMisses} (${if (state.consecutiveStudyMisses == 1) "1.6x" else "2.2x"})",
+                    if (state.consecutiveStudyMisses > 0) M6Colors.AlertRed else M6Colors.EmeraldMint
+                )
             }
         }
 
         item {
             Text(
-                text = "TODAY STUDY SESSIONS",
-                style = MaterialTheme.typography.labelSmall,
+                text = "Today's sessions",
+                style = MaterialTheme.typography.titleMedium,
                 color = M6Colors.MutedSilver
             )
         }
@@ -233,9 +233,9 @@ fun StudyDetailScreen(
         } else {
             items(state.todayStudySessions, key = { it.id }) { session ->
                 SessionRowCard(
-                    title = "${formatTimeOfDay(session.startTimeMillis)} -> ${formatTimeOfDay(session.endTimeMillis)}",
+                    title = "${formatTimeOfDay(session.startTimeMillis)} – ${formatTimeOfDay(session.endTimeMillis)}",
                     value = formatHms(session.durationSeconds),
-                    accent = M6Colors.SolarOrange
+                    accent = M6Colors.PureWhite
                 )
             }
         }
@@ -252,16 +252,15 @@ fun WalkDetailScreen(
     val walkTargetSec = RolloverEngine.WALK_TARGET_MINUTES * 60L
     val done = state.walkLiveSeconds >= walkTargetSec
     val progress = state.walkLiveSeconds.toFloat() / walkTargetSec.toFloat()
-    val accent = if (done) M6Colors.EmeraldMint else M6Colors.ElectricCyan
+    val accent = if (done) M6Colors.EmeraldMint else M6Colors.PureWhite
 
     val activityPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { viewModel.toggleWalk() }
 
     PillarPageScaffold(
-        title = "02 / Dedicated Walk",
-        subtitle = if (state.walkRunning) "ACTIVE WALK + STEP SENSOR ON" else "30M GOAL • WALK STEPS ONLY",
-        accent = accent,
+        title = "Dedicated Walk",
+        dayLabel = "Day ${state.dayNumber}",
         onBack = onBack,
         bottomCta = {
             TactilePrimaryButton(
@@ -280,8 +279,8 @@ fun WalkDetailScreen(
                     }
                 },
                 reduceMotion = state.reduceMotion,
-                containerColor = if (state.walkRunning) M6Colors.AlertRed else M6Colors.ElectricCyan,
-                contentColor = if (state.walkRunning) M6Colors.BoneText else M6Colors.OledBlack,
+                containerColor = if (state.walkRunning) M6Colors.AlertRed else M6Colors.PureWhite,
+                contentColor = M6Colors.OledBlack,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -293,23 +292,25 @@ fun WalkDetailScreen(
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                KineticTelemetryRing(
+                GlassArcRing(
                     progress = progress,
-                    accentColor = accent,
+                    arcColor = accent,
                     isActive = state.walkRunning,
-                    reduceMotion = state.reduceMotion
+                    reduceMotion = state.reduceMotion,
+                    size = 224.dp,
+                    strokeWidth = 10.dp
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = formatMsOrHms(state.walkLiveSeconds),
-                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
-                            color = if (state.walkRunning || done) accent else M6Colors.BoneText
+                            text = "%,d".format(state.walkLiveSteps),
+                            style = MonoTabularStyle.copy(fontSize = 36.sp, fontWeight = FontWeight.SemiBold),
+                            color = accent
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "${state.walkLiveSteps} STEPS",
-                            style = MonoTabularStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                            color = M6Colors.BoneText
+                            text = "${formatMsOrHms(state.walkLiveSeconds)} / 30m",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = M6Colors.MutedSilver
                         )
                     }
                 }
@@ -317,53 +318,42 @@ fun WalkDetailScreen(
         }
 
         item {
-            Surface(
-                color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, M6Colors.Hairline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "LIVE STEP CADENCE WAVE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = M6Colors.MutedSilver
-                        )
-                        Text(
-                            text = if (state.walkRunning) "SENSOR ACTIVE" else "SENSOR OFF",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (state.walkRunning) M6Colors.ElectricCyan else M6Colors.DimSilver
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    WalkPulseWaveCanvas(
-                        isWalking = state.walkRunning,
-                        reduceMotion = state.reduceMotion
+            ObsidianGlassCard(contentPadding = 16.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Step sensor", style = MaterialTheme.typography.bodyMedium, color = M6Colors.MutedSilver)
+                    Text(
+                        text = if (state.walkRunning) "Active walk only" else "Paused (no background steps)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (state.walkRunning) M6Colors.EmeraldMint else M6Colors.MutedSilver
                     )
                 }
+                Spacer(modifier = Modifier.height(6.dp))
+                WalkPulseWaveCanvas(
+                    isWalking = state.walkRunning,
+                    reduceMotion = state.reduceMotion
+                )
             }
         }
 
         item {
             Text(
-                text = "TODAY WALK SESSIONS",
-                style = MaterialTheme.typography.labelSmall,
+                text = "Today's walk sessions",
+                style = MaterialTheme.typography.titleMedium,
                 color = M6Colors.MutedSilver
             )
         }
 
         if (state.todayWalkSessions.isEmpty()) {
-            item { EmptySessionCard("No completed walk sessions yet. Multiple sessions sum toward 30m.") }
+            item { EmptySessionCard("No completed walk sessions yet. Multiple sessions add up toward 30m.") }
         } else {
             items(state.todayWalkSessions, key = { it.id }) { session ->
                 SessionRowCard(
-                    title = "${formatTimeOfDay(session.startTimeMillis)} -> ${formatTimeOfDay(session.endTimeMillis)}",
-                    value = "${formatMsOrHms(session.durationSeconds)} • ${session.steps} steps",
-                    accent = M6Colors.ElectricCyan
+                    title = "${formatTimeOfDay(session.startTimeMillis)} – ${formatTimeOfDay(session.endTimeMillis)}",
+                    value = "${formatMsOrHms(session.durationSeconds)} • %,d steps".format(session.steps),
+                    accent = M6Colors.PureWhite
                 )
             }
         }
@@ -385,13 +375,12 @@ fun ScreenTimeDetailScreen(
         !state.hasUsageAccess -> M6Colors.SignalAmber
         used > limit -> M6Colors.AlertRed
         used >= warn -> M6Colors.SignalAmber
-        else -> M6Colors.EmeraldMint
+        else -> M6Colors.PureWhite
     }
 
     PillarPageScaffold(
-        title = "03 / Phone Screen Time",
-        subtitle = "STRICT 2H 30M CAP • EXCLUDING M6",
-        accent = accent,
+        title = "Screen Time",
+        dayLabel = "Day ${state.dayNumber}",
         onBack = onBack,
         bottomCta = {
             if (!state.hasUsageAccess) {
@@ -404,11 +393,9 @@ fun ScreenTimeDetailScreen(
                 )
             } else {
                 TactileOutlinedButton(
-                    text = "Refresh Screen Usage",
+                    text = "Refresh Usage",
                     onClick = { viewModel.refreshScreenTime() },
                     reduceMotion = state.reduceMotion,
-                    borderColor = accent,
-                    textColor = accent,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -421,22 +408,24 @@ fun ScreenTimeDetailScreen(
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ScreenTimeGaugeCanvas(
-                    usedMinutes = used,
-                    limitMinutes = limit,
-                    warningMinutes = warn,
-                    reduceMotion = state.reduceMotion
+                GlassArcRing(
+                    progress = used.toFloat() / limit.toFloat(),
+                    arcColor = accent,
+                    isActive = false,
+                    reduceMotion = state.reduceMotion,
+                    size = 224.dp,
+                    strokeWidth = 10.dp
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = if (state.hasUsageAccess) formatMinutesCompact(used) else "--h --m",
-                            style = MonoTabularStyle.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
+                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
                             color = accent
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (used > limit) "LIMIT EXCEEDED" else "OF 2h 30m MAX",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = if (used > limit) "Over 2h 30m limit" else "of 2h 30m max",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = M6Colors.MutedSilver
                         )
                     }
@@ -445,26 +434,13 @@ fun ScreenTimeDetailScreen(
         }
 
         item {
-            Surface(
-                color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, M6Colors.Hairline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "THRESHOLD RULES",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = M6Colors.MutedSilver
-                    )
-                    MetricRow("Cycle Window", "4:00 AM -> Now", M6Colors.BoneText)
-                    MetricRow("M6 App Exclusion", "Active (Never Penalized)", M6Colors.EmeraldMint)
-                    MetricRow("2h 00m Alert (30m Left)", if (used >= warn) "TRIGGERED" else "ARMED", if (used >= warn) M6Colors.SignalAmber else M6Colors.MutedSilver)
-                    MetricRow("2h 30m Hard Limit", if (used >= limit) "HIT" else "ARMED", if (used >= limit) M6Colors.AlertRed else M6Colors.MutedSilver)
-                }
+            ObsidianGlassCard(contentPadding = 16.dp) {
+                Text("Rules", style = MaterialTheme.typography.titleMedium, color = M6Colors.BoneText)
+                Spacer(modifier = Modifier.height(10.dp))
+                MetricRow("Cycle window", "4:00 AM – Now", M6Colors.BoneText)
+                MetricRow("M6 excluded", "Yes (never counted)", M6Colors.EmeraldMint)
+                MetricRow("2h 00m alert", if (used >= warn) "Triggered" else "Armed", if (used >= warn) M6Colors.SignalAmber else M6Colors.MutedSilver)
+                MetricRow("2h 30m cap", if (used >= limit) "Reached" else "Armed", if (used >= limit) M6Colors.AlertRed else M6Colors.MutedSilver)
             }
         }
     }
@@ -481,12 +457,11 @@ fun EarningDetailScreen(
 
     val done = state.earningLoggedInr >= state.earningTargetInr
     val progress = state.earningLoggedInr.toFloat() / state.earningTargetInr.coerceAtLeast(1).toFloat()
-    val accent = if (done) M6Colors.EmeraldMint else M6Colors.SolarOrange
+    val accent = if (done) M6Colors.EmeraldMint else M6Colors.PureWhite
 
     PillarPageScaffold(
-        title = "04 / Daily Earning (₹)",
-        subtitle = if (done) "TARGET CLEARED" else "TARGET ₹${state.earningTargetInr} • MAX ₹1,600",
-        accent = accent,
+        title = "Daily Earning",
+        dayLabel = "Day ${state.dayNumber}",
         onBack = onBack
     ) {
         item {
@@ -496,22 +471,23 @@ fun EarningDetailScreen(
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                KineticTelemetryRing(
+                GlassArcRing(
                     progress = progress,
-                    accentColor = accent,
+                    arcColor = accent,
                     isActive = false,
                     reduceMotion = state.reduceMotion,
-                    size = 210.dp
+                    size = 216.dp,
+                    strokeWidth = 10.dp
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "₹${state.earningLoggedInr}",
-                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
+                            style = MonoTabularStyle.copy(fontSize = 36.sp, fontWeight = FontWeight.SemiBold),
                             color = accent
                         )
                         Text(
-                            text = "OF ₹${state.earningTargetInr}",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Goal ₹${state.earningTargetInr}",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = M6Colors.MutedSilver
                         )
                     }
@@ -519,131 +495,82 @@ fun EarningDetailScreen(
             }
         }
 
-        // Rollover Ladder
         item {
-            Surface(
-                color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, M6Colors.Hairline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = "DOUBLING LADDER (MISS ₹0 -> 2X)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = M6Colors.MutedSilver
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(100, 200, 400, 800, 1600).forEach { tier ->
-                            val isCurrent = state.earningTargetInr == tier
-                            Surface(
-                                color = if (isCurrent) M6Colors.SolarOrange.copy(alpha = 0.2f) else M6Colors.CardElevated,
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, if (isCurrent) M6Colors.SolarOrange else M6Colors.Hairline),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = "₹$tier",
-                                    style = MonoTabularStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                                    color = if (isCurrent) M6Colors.SolarOrange else M6Colors.MutedSilver,
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
-                                )
-                            }
-                        }
+            ObsidianGlassCard(contentPadding = 16.dp) {
+                Text(
+                    text = "Quick add ₹",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = M6Colors.BoneText
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(50, 100, 200, 500).forEach { preset ->
+                        TactileOutlinedButton(
+                            text = "+₹$preset",
+                            onClick = { viewModel.logEarning(preset, "Quick add") },
+                            reduceMotion = state.reduceMotion,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
-            }
-        }
-
-        // Quick Log Pad
-        item {
-            Surface(
-                color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, M6Colors.Hairline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "LOG ₹ EARNING",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = M6Colors.MutedSilver
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(50, 100, 200, 500).forEach { preset ->
-                            TactileOutlinedButton(
-                                text = "+₹$preset",
-                                onClick = { viewModel.logEarning(preset, "Quick add") },
-                                reduceMotion = state.reduceMotion,
-                                borderColor = M6Colors.EmeraldMint.copy(alpha = 0.5f),
-                                textColor = M6Colors.EmeraldMint,
-                                modifier = Modifier.weight(1f)
-                            )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { input -> amountText = input.filter { it.isDigit() } },
+                    label = { Text("Custom amount (₹)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = M6Colors.PureWhite,
+                        unfocusedBorderColor = M6Colors.HairlineStrong,
+                        focusedTextColor = M6Colors.BoneText,
+                        unfocusedTextColor = M6Colors.BoneText
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it },
+                    label = { Text("Source / note (optional)") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = M6Colors.PureWhite,
+                        unfocusedBorderColor = M6Colors.HairlineStrong,
+                        focusedTextColor = M6Colors.BoneText,
+                        unfocusedTextColor = M6Colors.BoneText
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                val parsed = amountText.toIntOrNull() ?: 0
+                TactilePrimaryButton(
+                    text = if (parsed > 0) "Save ₹$parsed" else "Enter Amount",
+                    onClick = {
+                        if (parsed > 0) {
+                            viewModel.logEarning(parsed, noteText)
+                            amountText = ""
+                            noteText = ""
                         }
-                    }
-                    OutlinedTextField(
-                        value = amountText,
-                        onValueChange = { input -> amountText = input.filter { it.isDigit() } },
-                        label = { Text("Custom amount (₹)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = M6Colors.SolarOrange,
-                            unfocusedBorderColor = M6Colors.HairlineStrong,
-                            focusedTextColor = M6Colors.BoneText,
-                            unfocusedTextColor = M6Colors.BoneText
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = noteText,
-                        onValueChange = { noteText = it },
-                        label = { Text("Source / note (optional)") },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = M6Colors.SolarOrange,
-                            unfocusedBorderColor = M6Colors.HairlineStrong,
-                            focusedTextColor = M6Colors.BoneText,
-                            unfocusedTextColor = M6Colors.BoneText
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    val parsed = amountText.toIntOrNull() ?: 0
-                    TactilePrimaryButton(
-                        text = if (parsed > 0) "Add ₹$parsed" else "Enter Amount",
-                        onClick = {
-                            if (parsed > 0) {
-                                viewModel.logEarning(parsed, noteText)
-                                amountText = ""
-                                noteText = ""
-                            }
-                        },
-                        reduceMotion = state.reduceMotion,
-                        containerColor = if (parsed > 0) M6Colors.EmeraldMint else M6Colors.CardElevated,
-                        contentColor = if (parsed > 0) M6Colors.OledBlack else M6Colors.DimSilver,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                    },
+                    reduceMotion = state.reduceMotion,
+                    containerColor = if (parsed > 0) M6Colors.PureWhite else M6Colors.CardElevated,
+                    contentColor = if (parsed > 0) M6Colors.OledBlack else M6Colors.DimSilver,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
         item {
             Text(
-                text = "TODAY EARNING LEDGER",
-                style = MaterialTheme.typography.labelSmall,
+                text = "Today's ledger",
+                style = MaterialTheme.typography.titleMedium,
                 color = M6Colors.MutedSilver
             )
         }
 
         if (state.todayEarnings.isEmpty()) {
-            item { EmptySessionCard("No ₹ earnings logged yet today.") }
+            item { EmptySessionCard("No earnings logged yet today.") }
         } else {
             items(state.todayEarnings, key = { it.id }) { entry ->
                 SessionRowCard(
@@ -664,16 +591,15 @@ fun SleepDetailScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     PillarPageScaffold(
-        title = "05 / Sleep Calculator",
-        subtitle = if (state.sleepRunning) "SLEEPING NOW • LOGS TO WAKE DAY" else "START & STOP SLEEP",
-        accent = M6Colors.NightIndigo,
+        title = "Sleep",
+        dayLabel = "Day ${state.dayNumber}",
         onBack = onBack,
         bottomCta = {
             TactilePrimaryButton(
-                text = if (state.sleepRunning) "Stop Sleep & Log" else "Start Sleep",
+                text = if (state.sleepRunning) "Stop Sleep" else "Start Sleep",
                 onClick = { viewModel.toggleSleep() },
                 reduceMotion = state.reduceMotion,
-                containerColor = M6Colors.NightIndigo,
+                containerColor = M6Colors.PureWhite,
                 contentColor = M6Colors.OledBlack,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -686,9 +612,13 @@ fun SleepDetailScreen(
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                SleepDialCanvas(
-                    isSleeping = state.sleepRunning,
-                    reduceMotion = state.reduceMotion
+                GlassArcRing(
+                    progress = if (state.sleepRunning) 0.65f else state.sleepLoggedMinutesToday.toFloat() / 480f,
+                    arcColor = M6Colors.PureWhite,
+                    isActive = state.sleepRunning,
+                    reduceMotion = state.reduceMotion,
+                    size = 220.dp,
+                    strokeWidth = 10.dp
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
@@ -697,13 +627,13 @@ fun SleepDetailScreen(
                             } else {
                                 formatMinutesCompact(state.sleepLoggedMinutesToday.toInt())
                             },
-                            style = MonoTabularStyle.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
-                            color = if (state.sleepRunning) M6Colors.NightIndigo else M6Colors.BoneText
+                            style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.SemiBold),
+                            color = M6Colors.PureWhite
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (state.sleepRunning) "SLEEPING" else "WAKE-UP LOGGED",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = if (state.sleepRunning) "Sleeping now" else "Wake-up day total",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = M6Colors.MutedSilver
                         )
                     }
@@ -713,20 +643,20 @@ fun SleepDetailScreen(
 
         item {
             Text(
-                text = "TODAY SLEEP SESSIONS",
-                style = MaterialTheme.typography.labelSmall,
+                text = "Today's sleep logs",
+                style = MaterialTheme.typography.titleMedium,
                 color = M6Colors.MutedSilver
             )
         }
 
         if (state.todaySleepSessions.isEmpty()) {
-            item { EmptySessionCard("No sleep sessions attributed to today yet.") }
+            item { EmptySessionCard("No sleep sessions logged for today yet.") }
         } else {
             items(state.todaySleepSessions, key = { it.id }) { session ->
                 SessionRowCard(
-                    title = "${formatTimeOfDay(session.sleepStartMillis)} -> ${formatTimeOfDay(session.wakeTimeMillis)}",
+                    title = "${formatTimeOfDay(session.sleepStartMillis)} – ${formatTimeOfDay(session.wakeTimeMillis)}",
                     value = formatMinutesCompact(session.durationMinutes.toInt()),
-                    accent = M6Colors.NightIndigo
+                    accent = M6Colors.PureWhite
                 )
             }
         }
@@ -736,7 +666,9 @@ fun SleepDetailScreen(
 @Composable
 private fun MetricRow(label: String, value: String, valueColor: Color) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = M6Colors.MutedSilver)
@@ -750,40 +682,27 @@ private fun MetricRow(label: String, value: String, valueColor: Color) {
 
 @Composable
 private fun EmptySessionCard(message: String) {
-    Surface(
-        color = M6Colors.CardSurface,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, M6Colors.Hairline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    ObsidianGlassCard(contentPadding = 16.dp) {
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = M6Colors.MutedSilver,
-            modifier = Modifier.padding(14.dp)
+            color = M6Colors.MutedSilver
         )
     }
 }
 
 @Composable
 private fun SessionRowCard(title: String, value: String, accent: Color) {
-    Surface(
-        color = M6Colors.CardSurface,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, M6Colors.Hairline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    ObsidianGlassCard(contentPadding = 14.dp) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(title, style = MaterialTheme.typography.bodyMedium, color = M6Colors.BoneText)
             Text(
                 value,
-                style = MonoTabularStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                style = MonoTabularStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                 color = accent
             )
         }

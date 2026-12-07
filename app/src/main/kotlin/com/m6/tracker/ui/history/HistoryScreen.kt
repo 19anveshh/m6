@@ -1,6 +1,5 @@
 package com.m6.tracker.ui.history
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.m6.tracker.data.local.db.DailyLogEntity
 import com.m6.tracker.domain.RolloverEngine
+import com.m6.tracker.ui.components.ObsidianGlassCard
 import com.m6.tracker.ui.dashboard.formatMinutesCompact
 import com.m6.tracker.ui.theme.M6Colors
 import com.m6.tracker.ui.theme.MonoTabularStyle
@@ -54,18 +53,18 @@ fun HistoryScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Column {
                 Text(
-                    text = "180-DAY TRACKER",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    text = "180 Days",
+                    style = MaterialTheme.typography.headlineMedium,
                     color = M6Colors.BoneText
                 )
                 Text(
-                    text = "Tap any active or past day cell to inspect all 5 pillars.",
+                    text = "Tap any active or past day to inspect all 5 pillars.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = M6Colors.MutedSilver
                 )
@@ -73,57 +72,50 @@ fun HistoryScreen(
         }
 
         item {
-            Surface(
-                color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, M6Colors.Hairline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "DAY 1 — DAY 180 HEATMAP",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = M6Colors.MutedSilver
-                        )
-                        HeatmapLegend()
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
+            ObsidianGlassCard(contentPadding = 16.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Progress heatmap",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = M6Colors.BoneText
+                    )
+                    HeatmapLegend()
+                }
+                Spacer(modifier = Modifier.height(12.dp))
 
-                    val rows = remember(state.cells) { state.cells.chunked(15) }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        rows.forEach { rowCells ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                rowCells.forEach { cell ->
-                                    val fillColor = heatmapCellColor(cell)
-                                    val borderColor = when {
-                                        cell.isToday -> M6Colors.SolarOrange
-                                        cell.isFuture -> M6Colors.Hairline
-                                        else -> Color.Transparent
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(fillColor)
-                                            .border(
-                                                width = if (cell.isToday || cell.isFuture) 1.dp else 0.dp,
-                                                color = borderColor,
-                                                shape = RoundedCornerShape(3.dp)
-                                            )
-                                            .clickable(enabled = !cell.isFuture || cell.log != null) {
-                                                selectedCell = cell
-                                            }
-                                    )
+                val rows = remember(state.cells) { state.cells.chunked(15) }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    rows.forEach { rowCells ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            rowCells.forEach { cell ->
+                                val fillColor = heatmapCellColor(cell)
+                                val borderColor = when {
+                                    cell.isToday -> M6Colors.PureWhite
+                                    cell.isFuture -> M6Colors.Hairline
+                                    else -> Color.Transparent
                                 }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(fillColor)
+                                        .border(
+                                            width = if (cell.isToday || cell.isFuture) 1.dp else 0.dp,
+                                            color = borderColor,
+                                            shape = RoundedCornerShape(4.dp)
+                                        )
+                                        .clickable(enabled = !cell.isFuture || cell.log != null) {
+                                            selectedCell = cell
+                                        }
+                                )
                             }
                         }
                     }
@@ -133,25 +125,19 @@ fun HistoryScreen(
 
         item {
             Text(
-                text = "DAILY LOGS",
-                style = MaterialTheme.typography.labelSmall,
+                text = "Daily logs",
+                style = MaterialTheme.typography.titleMedium,
                 color = M6Colors.MutedSilver
             )
         }
 
         if (state.logsDesc.isEmpty()) {
             item {
-                Surface(
-                    color = M6Colors.CardSurface,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, M6Colors.Hairline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                ObsidianGlassCard(contentPadding = 16.dp) {
                     Text(
-                        text = "No daily logs recorded yet. Open Study or Walk on the Hub tab to start Day 1.",
+                        text = "No daily logs recorded yet. Start today's Study or Walk session from the Today tab.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = M6Colors.MutedSilver,
-                        modifier = Modifier.padding(16.dp)
+                        color = M6Colors.MutedSilver
                     )
                 }
             }
@@ -194,11 +180,11 @@ private fun HeatmapLegend() {
     ) {
         Text("0", style = MaterialTheme.typography.labelSmall, color = M6Colors.DimSilver)
         listOf(
-            Color(0xFF141820),
-            Color(0xFF1E3A5F),
-            Color(0xFF0284C7),
-            M6Colors.ElectricCyan,
-            M6Colors.SolarOrange
+            Color(0x14FFFFFF),
+            Color(0x33FFFFFF),
+            Color(0x66FFFFFF),
+            Color(0xAAFFFFFF),
+            M6Colors.PureWhite
         ).forEach { color ->
             Box(
                 modifier = Modifier
@@ -206,19 +192,19 @@ private fun HeatmapLegend() {
                     .background(color, RoundedCornerShape(2.dp))
             )
         }
-        Text("5", style = MaterialTheme.typography.labelSmall, color = M6Colors.SolarOrange)
+        Text("5", style = MaterialTheme.typography.labelSmall, color = M6Colors.PureWhite)
     }
 }
 
 private fun heatmapCellColor(cell: HeatmapCell): Color {
-    if (cell.isFuture) return Color(0xFF080A0D)
-    val log = cell.log ?: return Color(0xFF141820)
+    if (cell.isFuture) return Color(0x08FFFFFF)
+    val log = cell.log ?: return Color(0x14FFFFFF)
     return when (log.completedPillarsCount()) {
-        0 -> Color(0xFF141820)
-        1, 2 -> Color(0xFF1E3A5F)
-        3 -> Color(0xFF0284C7)
-        4 -> M6Colors.ElectricCyan
-        else -> M6Colors.SolarOrange
+        0 -> Color(0x14FFFFFF)
+        1, 2 -> Color(0x38FFFFFF)
+        3 -> Color(0x6BFFFFFF)
+        4 -> Color(0xAAFFFFFF)
+        else -> M6Colors.PureWhite
     }
 }
 
@@ -231,38 +217,29 @@ private fun DailyLogRowCard(
     val studyMin = (log.studyCompletedSeconds / 60L).toInt()
     val walkMin = (log.walkDurationSeconds / 60L).toInt()
 
-    Surface(
-        color = M6Colors.CardSurface,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, M6Colors.Hairline),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "DAY ${log.dayNumber}  •  ${log.logicalDate}",
-                    style = MonoTabularStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                    color = M6Colors.BoneText
-                )
-                Text(
-                    text = "$pillars / 5",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (pillars == 5) M6Colors.EmeraldMint else M6Colors.MutedSilver
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
+    ObsidianGlassCard(onClick = onClick, contentPadding = 16.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                text = "Study ${formatMinutesCompact(studyMin)}/${formatMinutesCompact(log.studyTargetMinutes)}  •  Walk ${walkMin}m (${log.walkSteps} st)  •  ₹${log.earningLoggedInr}/${log.earningTargetInr}",
-                style = MonoTabularStyle.copy(fontSize = 11.sp),
-                color = M6Colors.MutedSilver
+                text = "Day ${log.dayNumber} • ${log.logicalDate}",
+                style = MonoTabularStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                color = M6Colors.BoneText
+            )
+            Text(
+                text = "$pillars / 5",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (pillars == 5) M6Colors.EmeraldMint else M6Colors.MutedSilver
             )
         }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Study ${formatMinutesCompact(studyMin)}/${formatMinutesCompact(log.studyTargetMinutes)} • Walk ${walkMin}m (${log.walkSteps} st) • ₹${log.earningLoggedInr}/${log.earningTargetInr}",
+            style = MonoTabularStyle.copy(fontSize = 12.sp),
+            color = M6Colors.MutedSilver
+        )
     }
 }
 
@@ -276,7 +253,7 @@ private fun DayDetailSheetContent(cell: HeatmapCell) {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = "DAY ${cell.dayNumber}  •  ${cell.logicalDate}",
+            text = "Day ${cell.dayNumber} • ${cell.logicalDate}",
             style = MaterialTheme.typography.headlineMedium,
             color = M6Colors.BoneText
         )
@@ -289,31 +266,11 @@ private fun DayDetailSheetContent(cell: HeatmapCell) {
         } else {
             val studyMin = (log.studyCompletedSeconds / 60L).toInt()
             val walkMin = (log.walkDurationSeconds / 60L).toInt()
-            DetailMetricRow(
-                label = "01 Study",
-                value = "${formatMinutesCompact(studyMin)} / ${formatMinutesCompact(log.studyTargetMinutes)}",
-                done = log.isStudyComplete
-            )
-            DetailMetricRow(
-                label = "02 Walk",
-                value = "${walkMin}m / ${RolloverEngine.WALK_TARGET_MINUTES}m (${log.walkSteps} steps)",
-                done = log.isWalkComplete
-            )
-            DetailMetricRow(
-                label = "03 Screen Time",
-                value = "${formatMinutesCompact(log.screenTimeMinutes)} / 2h 30m",
-                done = log.isScreenTimeUnderLimit
-            )
-            DetailMetricRow(
-                label = "04 Earnings",
-                value = "₹${log.earningLoggedInr} / ₹${log.earningTargetInr}",
-                done = log.isEarningComplete
-            )
-            DetailMetricRow(
-                label = "05 Sleep",
-                value = if (log.sleepDurationMinutes > 0L) formatMinutesCompact(log.sleepDurationMinutes.toInt()) else "Not logged",
-                done = log.isSleepLogged
-            )
+            DetailMetricRow("Study", "${formatMinutesCompact(studyMin)} / ${formatMinutesCompact(log.studyTargetMinutes)}", log.isStudyComplete)
+            DetailMetricRow("Walk", "${walkMin}m / ${RolloverEngine.WALK_TARGET_MINUTES}m (${log.walkSteps} steps)", log.isWalkComplete)
+            DetailMetricRow("Screen Time", "${formatMinutesCompact(log.screenTimeMinutes)} / 2h 30m", log.isScreenTimeUnderLimit)
+            DetailMetricRow("Earnings", "₹${log.earningLoggedInr} / ₹${log.earningTargetInr}", log.isEarningComplete)
+            DetailMetricRow("Sleep", if (log.sleepDurationMinutes > 0L) formatMinutesCompact(log.sleepDurationMinutes.toInt()) else "Not logged", log.isSleepLogged)
         }
         Spacer(modifier = Modifier.height(24.dp))
     }

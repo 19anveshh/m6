@@ -5,9 +5,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
 private val M6DarkColorScheme = darkColorScheme(
-    primary = M6Colors.SolarOrange,
+    primary = M6Colors.PureWhite,
     onPrimary = M6Colors.OledBlack,
-    secondary = M6Colors.ElectricCyan,
+    secondary = M6Colors.MutedSilver,
     onSecondary = M6Colors.OledBlack,
     tertiary = M6Colors.EmeraldMint,
     background = M6Colors.OledBlack,
@@ -18,7 +18,7 @@ private val M6DarkColorScheme = darkColorScheme(
     onSurfaceVariant = M6Colors.MutedSilver,
     outline = M6Colors.Hairline,
     error = M6Colors.AlertRed,
-    onError = M6Colors.BoneText
+    onError = M6Colors.OledBlack
 )
 
 @Composable

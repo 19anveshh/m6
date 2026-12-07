@@ -3,8 +3,6 @@ package com.m6.tracker.ui.dashboard
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,30 +12,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.CurrencyRupee
-import androidx.compose.material.icons.outlined.DirectionsWalk
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -47,12 +37,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.m6.tracker.domain.LogicalDayClock
 import com.m6.tracker.domain.RolloverEngine
 import com.m6.tracker.ui.components.ActiveBeaconDot
-import com.m6.tracker.ui.components.GpuProgressBar
-import com.m6.tracker.ui.components.MissionHubRing
+import com.m6.tracker.ui.components.GlassArcRing
+import com.m6.tracker.ui.components.ObsidianGlassCard
+import com.m6.tracker.ui.components.OrbProgressTrack
 import com.m6.tracker.ui.components.TactilePrimaryButton
 import com.m6.tracker.ui.components.isSystemReducedMotion
 import com.m6.tracker.ui.components.staggeredEntrance
-import com.m6.tracker.ui.components.tactilePress
 import com.m6.tracker.ui.theme.M6Colors
 import com.m6.tracker.ui.theme.MonoTabularStyle
 
@@ -87,229 +77,132 @@ fun DashboardScreen(
 
     val studyDone = state.studyLiveSeconds >= state.studyTargetMinutes * 60L
     val walkDone = state.walkLiveSeconds >= RolloverEngine.WALK_TARGET_MINUTES * 60L
-    val screenOk = state.hasUsageAccess && state.screenTimeMinutes <= RolloverEngine.SCREEN_TIME_LIMIT_MINUTES
     val earningDone = state.earningLoggedInr >= state.earningTargetInr
     val sleepDone = state.sleepLoggedMinutesToday > 0L
 
-    val completedCount = remember(studyDone, walkDone, screenOk, earningDone, sleepDone) {
-        listOf(studyDone, walkDone, screenOk, earningDone, sleepDone).count { it }
-    }
-
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Hero Mission Control Card
+        // Clean Video-Style Header: M6 + DAY X / 180
         item {
-            Surface(
-                color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, M6Colors.Hairline),
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .staggeredEntrance(index = 0, reduceMotion = state.reduceMotion)
+                    .padding(horizontal = 2.dp, vertical = 4.dp)
+                    .staggeredEntrance(index = 0, reduceMotion = state.reduceMotion),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "M6 // MISSION HUB",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = M6Colors.SolarOrange,
-                            letterSpacing = 1.6.sp
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "DAY ${state.dayNumber} OF ${LogicalDayClock.TOTAL_PROGRAM_DAYS}",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = M6Colors.BoneText
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${state.logicalDate}  •  4 AM CYCLE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = M6Colors.MutedSilver
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "$completedCount / 5 PILLARS CLEARED",
-                            style = MonoTabularStyle.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = if (completedCount == 5) M6Colors.EmeraldMint else M6Colors.BoneText
-                        )
-                    }
+                Text(
+                    text = "M6",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.8).sp
+                    ),
+                    color = M6Colors.BoneText
+                )
 
-                    MissionHubRing(
-                        studyDone = studyDone,
-                        walkDone = walkDone,
-                        screenOk = screenOk,
-                        earningDone = earningDone,
-                        sleepDone = sleepDone,
-                        reduceMotion = state.reduceMotion,
-                        size = 104.dp
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "$completedCount/5",
-                                style = MonoTabularStyle.copy(
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = M6Colors.BoneText
-                            )
-                            Text(
-                                text = "TODAY",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                color = M6Colors.MutedSilver
-                            )
-                        }
-                    }
+                Surface(
+                    color = M6Colors.CardSurface,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, M6Colors.Hairline)
+                ) {
+                    Text(
+                        text = buildAnnotatedString {
+                            append("DAY ${state.dayNumber} ")
+                            withStyle(SpanStyle(color = M6Colors.MutedSilver, fontWeight = FontWeight.Normal)) {
+                                append("/ ${LogicalDayClock.TOTAL_PROGRAM_DAYS}")
+                            }
+                        },
+                        style = MonoTabularStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+                        color = M6Colors.BoneText,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                    )
                 }
             }
         }
 
-        // Full-width Bento Hero: 01 Study Timer
+        // Video-Style Study Hero Card
         item {
             val targetSec = state.studyTargetMinutes * 60L
             val progress = if (targetSec > 0L) state.studyLiveSeconds.toFloat() / targetSec.toFloat() else 0f
-            val studyColor = if (studyDone) M6Colors.EmeraldMint else M6Colors.SolarOrange
-            val interaction = remember { MutableInteractionSource() }
 
-            Surface(
-                color = M6Colors.CardSurface,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(
-                    1.dp,
-                    if (state.studyRunning) M6Colors.SolarOrange.copy(alpha = 0.75f) else M6Colors.Hairline
-                ),
+            ObsidianGlassCard(
+                isActive = state.studyRunning,
+                reduceMotion = state.reduceMotion,
+                onClick = { onOpenPillar(PillarDestination.STUDY) },
+                contentPadding = 22.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .staggeredEntrance(index = 1, reduceMotion = state.reduceMotion)
-                    .tactilePress(interaction, state.reduceMotion)
-                    .clickable(interactionSource = interaction, indication = null) {
-                        onOpenPillar(PillarDestination.STUDY)
-                    }
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (state.studyRunning) {
-                                ActiveBeaconDot(color = M6Colors.SolarOrange, skipMotion = skipMotion)
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.Timer,
-                                    contentDescription = null,
-                                    tint = studyColor,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Text(
-                                text = "01 / STUDY FOCUS",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = M6Colors.MutedSilver
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = when {
-                                    studyDone -> "CLEARED"
-                                    state.studyRunning -> "ACTIVE"
-                                    state.studyLiveSeconds > 0L -> "PAUSED"
-                                    else -> "OPEN"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = studyColor
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                                contentDescription = "Open Study Page",
-                                tint = studyColor,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Column {
-                            Text(
-                                text = formatHms(state.studyLiveSeconds),
-                                style = MaterialTheme.typography.displayLarge,
-                                color = if (state.studyRunning || studyDone) studyColor else M6Colors.BoneText
-                            )
-                            val penaltySuffix = if (state.studyPenaltyMinutes > 0) {
-                                " (+${formatMinutesCompact(state.studyPenaltyMinutes)})"
-                            } else ""
-                            Text(
-                                text = "TARGET ${formatMinutesCompact(state.studyTargetMinutes)}$penaltySuffix",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (state.studyPenaltyMinutes > 0) M6Colors.SignalAmber else M6Colors.MutedSilver
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    GpuProgressBar(
-                        progress = progress,
-                        fillColor = studyColor,
-                        reduceMotion = state.reduceMotion
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = formatHms(state.studyLiveSeconds),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 44.sp,
+                            letterSpacing = 1.sp
+                        ),
+                        color = if (studyDone) M6Colors.EmeraldMint else M6Colors.PureWhite
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    OrbProgressTrack(
+                        progress = progress,
+                        reduceMotion = state.reduceMotion,
+                        modifier = Modifier.padding(horizontal = 18.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    val penaltyNote = if (state.studyPenaltyMinutes > 0) {
+                        " (+${formatMinutesCompact(state.studyPenaltyMinutes)} penalty)"
+                    } else ""
+                    Text(
+                        text = "Target ${formatMinutesCompact(state.studyTargetMinutes)}$penaltyNote",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (state.studyPenaltyMinutes > 0) M6Colors.SignalAmber else M6Colors.MutedSilver
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
 
                     TactilePrimaryButton(
                         text = when {
-                            state.studyRunning -> "Pause Study"
-                            state.studyLiveSeconds > 0L -> "Resume Study"
-                            else -> "Start Study"
+                            state.studyRunning -> "PAUSE"
+                            state.studyLiveSeconds > 0L -> "RESUME"
+                            else -> "START"
                         },
                         onClick = { viewModel.toggleStudy() },
                         reduceMotion = state.reduceMotion,
-                        containerColor = if (state.studyRunning) M6Colors.SignalAmber else M6Colors.SolarOrange,
-                        modifier = Modifier.fillMaxWidth()
+                        containerColor = if (state.studyRunning) M6Colors.SignalAmber else M6Colors.PureWhite,
+                        contentColor = M6Colors.OledBlack
                     )
                 }
             }
         }
 
-        // Bento Row 1: 02 Walk + 03 Screen Time
+        // 2x2 Bento Arc Row 1: Walk + Screen Time
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                BentoPillarTile(
+                BentoArcTile(
                     index = 2,
-                    code = "02 / WALK",
-                    icon = Icons.Outlined.DirectionsWalk,
-                    accent = if (walkDone) M6Colors.EmeraldMint else M6Colors.ElectricCyan,
-                    primaryValue = formatMsOrHms(state.walkLiveSeconds),
-                    secondaryLabel = "${state.walkLiveSteps} steps • /30m",
+                    label = "Walk",
                     progress = state.walkLiveSeconds.toFloat() / (RolloverEngine.WALK_TARGET_MINUTES * 60f),
+                    arcColor = if (walkDone) M6Colors.EmeraldMint else M6Colors.PureWhite,
+                    centerPrimary = "%,d".format(state.walkLiveSteps),
+                    centerSecondary = "${formatMsOrHms(state.walkLiveSeconds)} / 30m",
                     isActive = state.walkRunning,
-                    statusLabel = if (state.walkRunning) "WALKING" else if (walkDone) "DONE" else "OPEN",
+                    skipMotion = skipMotion,
                     reduceMotion = state.reduceMotion,
                     onClick = { onOpenPillar(PillarDestination.WALK) },
                     modifier = Modifier.weight(1f)
@@ -317,27 +210,21 @@ fun DashboardScreen(
 
                 val screenUsed = state.screenTimeMinutes
                 val screenLimit = RolloverEngine.SCREEN_TIME_LIMIT_MINUTES
-                val screenAccent = when {
+                val screenColor = when {
                     !state.hasUsageAccess -> M6Colors.SignalAmber
                     screenUsed > screenLimit -> M6Colors.AlertRed
                     screenUsed >= RolloverEngine.SCREEN_TIME_WARNING_MINUTES -> M6Colors.SignalAmber
-                    else -> M6Colors.EmeraldMint
+                    else -> M6Colors.PureWhite
                 }
-                BentoPillarTile(
+                BentoArcTile(
                     index = 3,
-                    code = "03 / SCREEN",
-                    icon = Icons.Outlined.PhoneAndroid,
-                    accent = screenAccent,
-                    primaryValue = if (state.hasUsageAccess) formatMinutesCompact(screenUsed) else "SETUP",
-                    secondaryLabel = if (state.hasUsageAccess) "Max 2h 30m" else "Tap to grant",
-                    progress = if (state.hasUsageAccess) screenUsed.toFloat() / screenLimit.toFloat() else 0f,
+                    label = "Screen Time",
+                    progress = if (state.hasUsageAccess) screenUsed.toFloat() / screenLimit.toFloat() else 0.15f,
+                    arcColor = screenColor,
+                    centerPrimary = if (state.hasUsageAccess) formatMinutesCompact(screenUsed) else "Allow",
+                    centerSecondary = if (state.hasUsageAccess) "max 2h 30m" else "Usage Access",
                     isActive = false,
-                    statusLabel = when {
-                        !state.hasUsageAccess -> "GRANT"
-                        screenUsed > screenLimit -> "OVER"
-                        screenUsed >= RolloverEngine.SCREEN_TIME_WARNING_MINUTES -> "30M"
-                        else -> "SAFE"
-                    },
+                    skipMotion = skipMotion,
                     reduceMotion = state.reduceMotion,
                     onClick = {
                         if (!state.hasUsageAccess) {
@@ -351,46 +238,44 @@ fun DashboardScreen(
             }
         }
 
-        // Bento Row 2: 04 Earning + 05 Sleep
+        // 2x2 Bento Arc Row 2: Daily Earning + Sleep
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val earnAccent = if (earningDone) M6Colors.EmeraldMint else if (state.earningTargetInr > 100) M6Colors.SignalAmber else M6Colors.BoneText
-                BentoPillarTile(
+                val earnColor = when {
+                    earningDone -> M6Colors.EmeraldMint
+                    state.earningTargetInr > RolloverEngine.BASE_EARNING_INR -> M6Colors.SignalAmber
+                    else -> M6Colors.PureWhite
+                }
+                BentoArcTile(
                     index = 4,
-                    code = "04 / EARN",
-                    icon = Icons.Outlined.CurrencyRupee,
-                    accent = if (earningDone) M6Colors.EmeraldMint else M6Colors.SolarOrange,
-                    primaryValue = "₹${state.earningLoggedInr}",
-                    secondaryLabel = "Target ₹${state.earningTargetInr}",
+                    label = "Daily Earning",
                     progress = state.earningLoggedInr.toFloat() / state.earningTargetInr.coerceAtLeast(1).toFloat(),
+                    arcColor = earnColor,
+                    centerPrimary = "₹${state.earningLoggedInr}",
+                    centerSecondary = "goal ₹${state.earningTargetInr}",
                     isActive = false,
-                    statusLabel = if (earningDone) "MET" else if (state.earningTargetInr > 100) "2X" else "LOG",
+                    skipMotion = skipMotion,
                     reduceMotion = state.reduceMotion,
                     onClick = { onOpenPillar(PillarDestination.EARNING) },
                     modifier = Modifier.weight(1f)
                 )
 
-                BentoPillarTile(
+                BentoArcTile(
                     index = 5,
-                    code = "05 / SLEEP",
-                    icon = Icons.Outlined.Bedtime,
-                    accent = if (sleepDone || state.sleepRunning) M6Colors.NightIndigo else M6Colors.MutedSilver,
-                    primaryValue = if (state.sleepRunning) {
+                    label = "Sleep",
+                    progress = if (state.sleepRunning) 0.65f else state.sleepLoggedMinutesToday.toFloat() / 480f,
+                    arcColor = if (sleepDone || state.sleepRunning) M6Colors.PureWhite else M6Colors.MutedSilver,
+                    centerPrimary = if (state.sleepRunning) {
                         formatMsOrHms(state.sleepLiveElapsedSeconds)
-                    } else if (state.sleepLoggedMinutesToday > 0L) {
-                        formatMinutesCompact(state.sleepLoggedMinutesToday.toInt())
                     } else {
-                        "0h 00m"
+                        formatMinutesCompact(state.sleepLoggedMinutesToday.toInt())
                     },
-                    secondaryLabel = if (state.sleepRunning) "Sleeping now" else "Wake-up log",
-                    progress = if (state.sleepLoggedMinutesToday > 0L) {
-                        state.sleepLoggedMinutesToday.toFloat() / 480f
-                    } else 0f,
+                    centerSecondary = if (state.sleepRunning) "sleeping" else "wake-up log",
                     isActive = state.sleepRunning,
-                    statusLabel = if (state.sleepRunning) "ACTIVE" else if (sleepDone) "LOGGED" else "OPEN",
+                    skipMotion = skipMotion,
                     reduceMotion = state.reduceMotion,
                     onClick = { onOpenPillar(PillarDestination.SLEEP) },
                     modifier = Modifier.weight(1f)
@@ -398,94 +283,80 @@ fun DashboardScreen(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { Spacer(modifier = Modifier.height(10.dp)) }
     }
 }
 
 @Composable
-private fun BentoPillarTile(
+private fun BentoArcTile(
     index: Int,
-    code: String,
-    icon: ImageVector,
-    accent: Color,
-    primaryValue: String,
-    secondaryLabel: String,
+    label: String,
     progress: Float,
+    arcColor: Color,
+    centerPrimary: String,
+    centerSecondary: String,
     isActive: Boolean,
-    statusLabel: String,
+    skipMotion: Boolean,
     reduceMotion: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val skipMotion = reduceMotion || isSystemReducedMotion(context)
-    val interaction = remember { MutableInteractionSource() }
-
-    Surface(
-        color = M6Colors.CardSurface,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(
-            1.dp,
-            if (isActive) accent.copy(alpha = 0.75f) else M6Colors.Hairline
-        ),
-        modifier = modifier
-            .staggeredEntrance(index = index, reduceMotion = reduceMotion)
-            .tactilePress(interaction, reduceMotion)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+    ObsidianGlassCard(
+        isActive = isActive,
+        reduceMotion = reduceMotion,
+        onClick = onClick,
+        contentPadding = 14.dp,
+        modifier = modifier.staggeredEntrance(index = index, reduceMotion = reduceMotion)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (isActive) {
-                        ActiveBeaconDot(color = accent, skipMotion = skipMotion)
-                    } else {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = M6Colors.BoneText.copy(alpha = 0.88f)
+                )
+                if (isActive) {
+                    ActiveBeaconDot(color = M6Colors.PureWhite, skipMotion = skipMotion)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            GlassArcRing(
+                progress = progress,
+                arcColor = arcColor,
+                isActive = isActive,
+                reduceMotion = reduceMotion,
+                size = 112.dp,
+                strokeWidth = 7.dp
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = code,
-                        style = MaterialTheme.typography.labelSmall,
+                        text = centerPrimary,
+                        style = MonoTabularStyle.copy(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = arcColor
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = centerSecondary,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = M6Colors.MutedSilver
                     )
                 }
-                Text(
-                    text = statusLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                    color = accent
-                )
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = primaryValue,
-                style = MonoTabularStyle.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
-                color = if (isActive) accent else M6Colors.BoneText
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = secondaryLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = M6Colors.MutedSilver
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-            GpuProgressBar(
-                progress = progress,
-                fillColor = accent,
-                reduceMotion = reduceMotion
-            )
         }
     }
 }

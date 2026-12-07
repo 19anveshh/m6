@@ -17,12 +17,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,6 +38,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -60,7 +63,7 @@ import com.m6.tracker.ui.theme.M6Colors
 import com.m6.tracker.ui.theme.M6Theme
 
 enum class M6Tab(val label: String) {
-    HUB("Hub"),
+    HUB("Today"),
     HISTORY("180 Days"),
     SETTINGS("Backup")
 }
@@ -107,20 +110,28 @@ private fun M6Root() {
     var currentTab by rememberSaveable { mutableStateOf(M6Tab.HUB) }
     var activePillar by rememberSaveable { mutableStateOf<PillarDestination?>(null) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF0E0E11), M6Colors.OledBlack, M6Colors.OledBlack)
+                )
+            )
+    ) {
         Scaffold(
-            containerColor = M6Colors.OledBlack,
+            containerColor = Color.Transparent,
             bottomBar = {
                 if (splashCompleted && activePillar == null) {
                     Box {
                         HorizontalDivider(color = M6Colors.Hairline, thickness = 1.dp)
                         NavigationBar(
-                            containerColor = M6Colors.OledBlack,
+                            containerColor = M6Colors.OledBlack.copy(alpha = 0.94f),
                             tonalElevation = 0.dp
                         ) {
                             M6Tab.entries.forEach { tab ->
                                 val icon = when (tab) {
-                                    M6Tab.HUB -> Icons.Outlined.Dashboard
+                                    M6Tab.HUB -> Icons.Outlined.RadioButtonChecked
                                     M6Tab.HISTORY -> Icons.Outlined.CalendarMonth
                                     M6Tab.SETTINGS -> Icons.Outlined.Settings
                                 }
@@ -130,10 +141,10 @@ private fun M6Root() {
                                     icon = { Icon(imageVector = icon, contentDescription = tab.label) },
                                     label = { Text(tab.label) },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = M6Colors.SolarOrange,
-                                        selectedTextColor = M6Colors.SolarOrange,
-                                        unselectedIconColor = M6Colors.MutedSilver,
-                                        unselectedTextColor = M6Colors.MutedSilver,
+                                        selectedIconColor = M6Colors.PureWhite,
+                                        selectedTextColor = M6Colors.PureWhite,
+                                        unselectedIconColor = M6Colors.DimSilver,
+                                        unselectedTextColor = M6Colors.DimSilver,
                                         indicatorColor = M6Colors.CardElevated
                                     )
                                 )

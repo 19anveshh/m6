@@ -39,13 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.m6.tracker.domain.LogicalDayClock
+import com.m6.tracker.ui.components.ObsidianGlassCard
 import com.m6.tracker.ui.components.TactileOutlinedButton
 import com.m6.tracker.ui.components.TactilePrimaryButton
 import com.m6.tracker.ui.theme.M6Colors
@@ -95,13 +95,13 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             Text(
-                text = "SETTINGS & BACKUP",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                text = "Backup & Settings",
+                style = MaterialTheme.typography.headlineMedium,
                 color = M6Colors.BoneText
             )
         }
@@ -111,14 +111,14 @@ fun SettingsScreen(
                 val color = if (state.isError) M6Colors.AlertRed else M6Colors.EmeraldMint
                 Surface(
                     color = color.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
+                            .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -137,13 +137,19 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsCard(title = "LOCAL DATA BACKUP (JSON)") {
+            ObsidianGlassCard(contentPadding = 18.dp) {
                 Text(
-                    text = "M6 stores all 180-day logs offline on your phone. Export a JSON backup anytime and restore it whenever needed.",
+                    text = "Local JSON backup",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = M6Colors.BoneText
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "M6 stores all 180-day logs offline on your phone. Export a JSON snapshot anytime and restore it whenever needed.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = M6Colors.MutedSilver
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 TactilePrimaryButton(
                     text = "Export Backup (JSON)",
                     onClick = {
@@ -151,34 +157,37 @@ fun SettingsScreen(
                         exportLauncher.launch("m6_backup_$today.json")
                     },
                     reduceMotion = state.reduceMotionOverride,
-                    containerColor = M6Colors.SolarOrange,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 TactileOutlinedButton(
                     text = "Import Backup (JSON)",
                     onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
                     reduceMotion = state.reduceMotionOverride,
-                    borderColor = M6Colors.ElectricCyan.copy(alpha = 0.6f),
-                    textColor = M6Colors.ElectricCyan,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
         item {
-            SettingsCard(title = "PERMISSIONS & SENSORS") {
+            ObsidianGlassCard(contentPadding = 18.dp) {
+                Text(
+                    text = "Permissions & sensors",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = M6Colors.BoneText
+                )
+                Spacer(modifier = Modifier.height(12.dp))
                 PermissionRow(
-                    title = "Usage Access (2h 30m Screen Limit)",
+                    title = "Usage Access (2h 30m limit)",
                     granted = state.hasUsageAccess,
                     reduceMotion = state.reduceMotionOverride,
                     onConfigure = {
                         context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                     }
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 PermissionRow(
-                    title = "Physical Activity (Walk-Only Steps)",
+                    title = "Physical Activity (Walk steps)",
                     granted = state.hasActivityPermission,
                     reduceMotion = state.reduceMotionOverride,
                     onConfigure = {
@@ -187,9 +196,9 @@ fun SettingsScreen(
                         }
                     }
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 PermissionRow(
-                    title = "Notifications (Timers & 2h Alerts)",
+                    title = "Notifications (Timers & alerts)",
                     granted = state.hasNotificationPermission,
                     reduceMotion = state.reduceMotionOverride,
                     onConfigure = {
@@ -208,7 +217,7 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsCard(title = "PROGRAM & MOTION") {
+            ObsidianGlassCard(contentPadding = 18.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -223,7 +232,7 @@ fun SettingsScreen(
                         Text(
                             text = state.programStartDate.ifBlank { "Today" },
                             style = MaterialTheme.typography.labelSmall,
-                            color = M6Colors.ElectricCyan
+                            color = M6Colors.MutedSilver
                         )
                     }
                     TactileOutlinedButton(
@@ -233,7 +242,7 @@ fun SettingsScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -247,7 +256,7 @@ fun SettingsScreen(
                             color = M6Colors.BoneText
                         )
                         Text(
-                            text = "Skips splash shockwave & entrance animations",
+                            text = "Skips particle explosion & entrance animations",
                             style = MaterialTheme.typography.bodyMedium,
                             color = M6Colors.MutedSilver
                         )
@@ -257,7 +266,7 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.setReduceMotionOverride(it) },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = M6Colors.OledBlack,
-                            checkedTrackColor = M6Colors.SolarOrange
+                            checkedTrackColor = M6Colors.PureWhite
                         )
                     )
                 }
@@ -265,9 +274,15 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsCard(title = "OFFLINE GUARANTEE") {
+            ObsidianGlassCard(contentPadding = 18.dp) {
                 Text(
-                    text = "M6 v1.0.0 • Zero internet permission, zero cloud servers, zero telemetry. Built strictly for your 180-day AI Internship grind.",
+                    text = "Offline guarantee",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = M6Colors.BoneText
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "M6 v1.0 • Zero internet permission, zero cloud servers, zero telemetry.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = M6Colors.MutedSilver
                 )
@@ -295,12 +310,12 @@ fun SettingsScreen(
                         pendingImportUri = null
                     }
                 ) {
-                    Text("RESTORE", color = M6Colors.SolarOrange)
+                    Text("Restore", color = M6Colors.PureWhite)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingImportUri = null }) {
-                    Text("CANCEL", color = M6Colors.MutedSilver)
+                    Text("Cancel", color = M6Colors.MutedSilver)
                 }
             }
         )
@@ -319,39 +334,16 @@ fun SettingsScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text("SET DAY 1", color = M6Colors.SolarOrange)
+                    Text("Set Day 1", color = M6Colors.PureWhite)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("CANCEL", color = M6Colors.MutedSilver)
+                    Text("Cancel", color = M6Colors.MutedSilver)
                 }
             }
         ) {
             DatePicker(state = datePickerState)
-        }
-    }
-}
-
-@Composable
-private fun SettingsCard(
-    title: String,
-    content: @Composable () -> Unit
-) {
-    Surface(
-        color = M6Colors.CardSurface,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, M6Colors.Hairline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                color = M6Colors.MutedSilver
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            content()
         }
     }
 }
@@ -375,7 +367,7 @@ private fun PermissionRow(
                 color = M6Colors.BoneText
             )
             Text(
-                text = if (granted) "GRANTED" else "NOT GRANTED",
+                text = if (granted) "Granted" else "Not granted",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (granted) M6Colors.EmeraldMint else M6Colors.SignalAmber
             )
