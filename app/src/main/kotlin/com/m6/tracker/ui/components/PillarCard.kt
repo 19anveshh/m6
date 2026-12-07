@@ -1,6 +1,10 @@
 package com.m6.tracker.ui.components
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -15,6 +19,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.m6.tracker.ui.theme.M6Colors
@@ -45,6 +52,9 @@ fun PillarCard(
     isActive: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val context = LocalContext.current
+    val skipMotion = reduceMotion || isSystemReducedMotion(context)
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -62,11 +72,19 @@ fun PillarCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = title.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = M6Colors.MutedSilver
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isActive) {
+                        ActiveBeaconDot(skipMotion = skipMotion)
+                    }
+                    Text(
+                        text = title.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = M6Colors.MutedSilver
+                    )
+                }
                 Surface(
                     color = badgeColor.copy(alpha = 0.12f),
                     shape = RoundedCornerShape(2.dp),
@@ -86,8 +104,51 @@ fun PillarCard(
     }
 }
 
+@Composable
+private fun ActiveBeaconDot(skipMotion: Boolean) {
+    if (skipMotion) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .background(M6Colors.AcidLime, CircleShape)
+        )
+        return
+    }
+
+    val transition = rememberInfiniteTransition(label = "activeBeacon")
+    val pulseScale by transition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = M6EaseOutExpo),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseScale"
+    )
+    val pulseAlpha by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = M6EaseOutExpo),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+
+    Box(
+        modifier = Modifier
+            .size(6.dp)
+            .graphicsLayer {
+                scaleX = pulseScale
+                scaleY = pulseScale
+                alpha = pulseAlpha
+            }
+            .background(M6Colors.AcidLime, CircleShape)
+    )
+}
+
 /**
- * Signature Motion Moment #4 (part 1):
+ * Signature Motion Moment #4:
  * GPU-composited progress bar using scaleX + TransformOrigin(0f, 0.5f) so no layout passes occur.
  */
 @Composable

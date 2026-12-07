@@ -9,6 +9,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -128,10 +130,16 @@ private fun M6Root() {
             }
         ) { innerPadding ->
             val contentModifier = Modifier.padding(innerPadding)
-            when (currentTab) {
-                M6Tab.TODAY -> DashboardScreen(viewModel = dashboardVm, modifier = contentModifier)
-                M6Tab.HISTORY -> HistoryScreen(viewModel = historyVm, modifier = contentModifier)
-                M6Tab.SETTINGS -> SettingsScreen(viewModel = settingsVm, modifier = contentModifier)
+            Crossfade(
+                targetState = currentTab,
+                animationSpec = tween(durationMillis = if (dashState.reduceMotion) 0 else 180),
+                label = "tabCrossfade"
+            ) { tab ->
+                when (tab) {
+                    M6Tab.TODAY -> DashboardScreen(viewModel = dashboardVm, modifier = contentModifier)
+                    M6Tab.HISTORY -> HistoryScreen(viewModel = historyVm, modifier = contentModifier)
+                    M6Tab.SETTINGS -> SettingsScreen(viewModel = settingsVm, modifier = contentModifier)
+                }
             }
         }
 
