@@ -36,7 +36,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Menu
@@ -71,6 +73,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.m6.tracker.domain.LogicalDayClock
+import com.m6.tracker.ui.checklist.DailyChecklistScreen
+import com.m6.tracker.ui.checklist.LooksMaxingScreen
+import com.m6.tracker.ui.checklist.OverallChecklistScreen
 import com.m6.tracker.ui.components.M6EaseOutExpo
 import com.m6.tracker.ui.components.tactilePress
 import com.m6.tracker.ui.dashboard.DashboardUiState
@@ -95,6 +100,9 @@ import com.m6.tracker.ui.theme.MonoTabularStyle
 
 enum class M6Page {
     HOME,
+    OVERALL,
+    LOOKS_MAXING,
+    CHECKLIST,
     STUDY,
     WALK,
     SCREEN_TIME,
@@ -252,6 +260,19 @@ private fun M6Root() {
                 ) { page ->
                     when (page) {
                         M6Page.HOME -> OpenQuoteScreen(reduceMotion = dashState.reduceMotion)
+                        M6Page.OVERALL -> OverallChecklistScreen(
+                            viewModel = dashboardVm,
+                            onNavigatePage = { currentPage = it },
+                            onBack = { currentPage = M6Page.HOME }
+                        )
+                        M6Page.LOOKS_MAXING -> LooksMaxingScreen(
+                            viewModel = dashboardVm,
+                            onBack = { currentPage = M6Page.HOME }
+                        )
+                        M6Page.CHECKLIST -> DailyChecklistScreen(
+                            viewModel = dashboardVm,
+                            onBack = { currentPage = M6Page.HOME }
+                        )
                         M6Page.STUDY -> StudyDetailScreen(
                             viewModel = dashboardVm,
                             onBack = { currentPage = M6Page.HOME }
@@ -343,6 +364,9 @@ private fun TopLeftSlideDrawer(
 ) {
     val items = listOf(
         Triple(M6Page.HOME, "Home", "Quote"),
+        Triple(M6Page.OVERALL, "Overall Checklist", "${state.overallCompletedCount} / ${state.overallTotalCount}"),
+        Triple(M6Page.LOOKS_MAXING, "Looks Maxing", "${state.looksDoneToday} / ${state.looksTotalToday}"),
+        Triple(M6Page.CHECKLIST, "Daily Checklist", "${state.customChecklistDoneToday} / ${state.checklistTemplates.size}"),
         Triple(M6Page.STUDY, "Study Focus", formatHms(state.studyLiveSeconds)),
         Triple(M6Page.WALK, "Dedicated Walk", "${formatMsOrHms(state.walkLiveSeconds)} • ${state.walkLiveSteps} st"),
         Triple(M6Page.SCREEN_TIME, "Screen Time", if (state.hasUsageAccess) formatMinutesCompact(state.screenTimeMinutes) else "Allow Access"),
@@ -351,7 +375,7 @@ private fun TopLeftSlideDrawer(
             M6Page.SLEEP,
             "Sleep",
             if (state.sleepRunning) formatHms(state.sleepLiveElapsedSeconds)
-            else formatMinutesCompact(state.sleepLoggedMinutesToday.toInt())
+            else formatMinutesCompact(state.sleepDisplayMinutes.toInt())
         ),
         Triple(M6Page.HISTORY, "180-Day Heatmap", "Day ${state.dayNumber}"),
         Triple(M6Page.SETTINGS, "Backup & Settings", "JSON")
@@ -399,7 +423,12 @@ private fun TopLeftSlideDrawer(
             HorizontalDivider(color = M6Colors.Hairline)
             Spacer(modifier = Modifier.height(12.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 items.forEach { (page, title, badge) ->
                     val selected = page == currentPage
                     Surface(

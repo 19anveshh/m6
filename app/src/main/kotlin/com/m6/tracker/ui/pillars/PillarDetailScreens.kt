@@ -67,7 +67,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-private fun PillarPageScaffold(
+internal fun PillarPageScaffold(
     title: String,
     subtitle: String,
     onBack: () -> Unit,
@@ -596,7 +596,7 @@ fun SleepDetailScreen(
 
     PillarPageScaffold(
         title = "Sleep",
-        subtitle = "Attributes to wake-up day when stopped",
+        subtitle = "Resets at 11:00 AM • Saved permanently in History",
         onBack = onBack,
         bottomCta = {
             TactilePrimaryButton(
@@ -619,19 +619,43 @@ fun SleepDetailScreen(
                             text = if (state.sleepRunning) {
                                 formatHms(state.sleepLiveElapsedSeconds)
                             } else {
-                                formatMinutesCompact(state.sleepLoggedMinutesToday.toInt())
+                                formatMinutesCompact(state.sleepDisplayMinutes.toInt())
                             },
                             style = MonoTabularStyle.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
                             color = M6Colors.IndigoAccent
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (state.sleepRunning) "Sleeping now" else "Wake-up day total",
+                            text = when {
+                                state.sleepRunning -> "Sleeping now"
+                                state.sleepIsAfter11AmReset && state.sleepDisplayMinutes == 0L ->
+                                    "Ready for tonight (11 AM reset)"
+                                state.sleepIsAfter11AmReset -> "After 11:00 AM session"
+                                else -> "Morning sleep total"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = M6Colors.MutedSilver
                         )
                     }
                 }
+            }
+        }
+
+        item {
+            ObsidianGlassCard(contentPadding = 16.dp) {
+                Text("Sleep cycle status", style = MaterialTheme.typography.titleMedium, color = M6Colors.BoneText)
+                Spacer(modifier = Modifier.height(8.dp))
+                MetricRow(
+                    "Active screen cycle",
+                    if (state.sleepIsAfter11AmReset) "Post-11:00 AM (Tonight)" else "Morning (Before 11 AM)",
+                    M6Colors.BoneText
+                )
+                MetricRow(
+                    "Saved in History today",
+                    if (state.sleepLoggedMinutesToday > 0L) formatMinutesCompact(state.sleepLoggedMinutesToday.toInt()) else "None yet",
+                    if (state.sleepLoggedMinutesToday > 0L) M6Colors.EmeraldMint else M6Colors.MutedSilver
+                )
+                MetricRow("Display reset time", "11:00 AM daily", M6Colors.IndigoAccent)
             }
         }
 

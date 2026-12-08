@@ -380,3 +380,140 @@ fun Sleep3DCelestialStage(
         content()
     }
 }
+
+/**
+ * 3D Symmetry Facet Wireframe + Progress Halo for Looks Maxing.
+ */
+@Composable
+fun Looks3DFacetStage(
+    progress: Float,
+    isRestDay: Boolean,
+    reduceMotion: Boolean,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val phase = rememberLoopPhase(reduceMotion, durationMillis = 7600)
+    val animProg by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = if (reduceMotion) tween(0) else tween(380, easing = M6EaseOutExpo),
+        label = "looksProg"
+    )
+    val accent = if (animProg >= 1f) M6Colors.EmeraldMint else M6Colors.CyanAccent
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(228.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val rx = 90.dp.toPx()
+            val tiltWidth = abs(cos(phase * 0.8f)) * 46.dp.toPx() + 26.dp.toPx()
+            val facetH = 80.dp.toPx()
+
+            // Rotating wireframe 3D symmetry prism
+            rotate(degrees = sin(phase * 0.5f) * 14f, pivot = Offset(cx, cy)) {
+                drawLine(accent.copy(alpha = 0.25f), Offset(cx, cy - facetH), Offset(cx + tiltWidth, cy), 1.5.dp.toPx())
+                drawLine(accent.copy(alpha = 0.25f), Offset(cx + tiltWidth, cy), Offset(cx, cy + facetH), 1.5.dp.toPx())
+                drawLine(accent.copy(alpha = 0.25f), Offset(cx, cy + facetH), Offset(cx - tiltWidth, cy), 1.5.dp.toPx())
+                drawLine(accent.copy(alpha = 0.25f), Offset(cx - tiltWidth, cy), Offset(cx, cy - facetH), 1.5.dp.toPx())
+                drawLine(Color.White.copy(alpha = 0.14f), Offset(cx - tiltWidth, cy), Offset(cx + tiltWidth, cy), 1.dp.toPx())
+            }
+
+            // Outer orbital symmetry ring + progress arc
+            val arcR = 76.dp.toPx()
+            drawCircle(
+                color = Color.White.copy(alpha = 0.08f),
+                radius = arcR,
+                center = Offset(cx, cy),
+                style = Stroke(width = 6.dp.toPx())
+            )
+            if (animProg > 0.005f) {
+                drawArc(
+                    color = accent,
+                    startAngle = -90f,
+                    sweepAngle = 360f * animProg,
+                    useCenter = false,
+                    topLeft = Offset(cx - arcR, cy - arcR),
+                    size = Size(arcR * 2f, arcR * 2f),
+                    style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+
+            val orbitRadius = if (isRestDay) rx * 0.85f else rx
+            val bx = cx + cos(phase * 1.1f) * orbitRadius
+            val by = cy + sin(phase * 1.1f) * 32.dp.toPx()
+            drawCircle(color = accent, radius = 3.dp.toPx(), center = Offset(bx, by))
+        }
+        content()
+    }
+}
+
+/**
+ * 3D Concentric Matrix Rings for Daily Checklist & Overall Command Checklist.
+ */
+@Composable
+fun Checklist3DMasterStage(
+    progress: Float,
+    accentColor: Color,
+    reduceMotion: Boolean,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val phase = rememberLoopPhase(reduceMotion, durationMillis = 8200)
+    val animProg by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = if (reduceMotion) tween(0) else tween(380, easing = M6EaseOutExpo),
+        label = "checklistProg"
+    )
+    val resolvedAccent = if (animProg >= 1f) M6Colors.EmeraldMint else accentColor
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(224.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+
+            rotate(degrees = Math.toDegrees(phase.toDouble()).toFloat() * 0.28f, pivot = Offset(cx, cy)) {
+                drawOval(
+                    color = Color.White.copy(alpha = 0.16f),
+                    topLeft = Offset(cx - 98.dp.toPx(), cy - 38.dp.toPx()),
+                    size = Size(196.dp.toPx(), 76.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+            }
+            rotate(degrees = -Math.toDegrees(phase.toDouble()).toFloat() * 0.22f, pivot = Offset(cx, cy)) {
+                drawOval(
+                    color = resolvedAccent.copy(alpha = 0.22f),
+                    topLeft = Offset(cx - 98.dp.toPx(), cy - 38.dp.toPx()),
+                    size = Size(196.dp.toPx(), 76.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+            }
+
+            val arcR = 74.dp.toPx()
+            drawCircle(
+                color = Color.White.copy(alpha = 0.08f),
+                radius = arcR,
+                center = Offset(cx, cy),
+                style = Stroke(width = 7.dp.toPx())
+            )
+            if (animProg > 0.005f) {
+                drawArc(
+                    color = resolvedAccent,
+                    startAngle = -90f,
+                    sweepAngle = 360f * animProg,
+                    useCenter = false,
+                    topLeft = Offset(cx - arcR, cy - arcR),
+                    size = Size(arcR * 2f, arcR * 2f),
+                    style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+        }
+        content()
+    }
+}

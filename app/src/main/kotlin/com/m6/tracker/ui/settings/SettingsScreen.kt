@@ -303,7 +303,7 @@ fun SettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "M6 v1.0 • Zero internet permission, zero cloud servers, zero telemetry.",
+                    text = "M6 v1.1 • Zero internet permission, zero cloud servers, zero telemetry.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = M6Colors.MutedSilver
                 )

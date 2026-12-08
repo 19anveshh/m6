@@ -6,13 +6,17 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.m6.tracker.M6Application
 import com.m6.tracker.data.local.datastore.ActiveTimerState
+import com.m6.tracker.data.local.db.ChecklistTemplateEntity
 import com.m6.tracker.data.local.db.DailyLogEntity
+import com.m6.tracker.data.local.db.DailyTickEntity
 import com.m6.tracker.data.local.db.EarningEntryEntity
 import com.m6.tracker.data.local.db.SleepSessionEntity
 import com.m6.tracker.data.local.db.StudySessionEntity
 import com.m6.tracker.data.local.db.WalkSessionEntity
 import com.m6.tracker.domain.LogicalDayClock
+import com.m6.tracker.domain.LooksMaxingProgram
 import com.m6.tracker.domain.RolloverEngine
+import java.time.LocalDate
 import com.m6.tracker.service.NotificationHelper
 import com.m6.tracker.service.StudyWalkForegroundService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,7 +53,16 @@ data class DashboardUiState(
     val sleepRunning: Boolean = false,
     val sleepLiveElapsedSeconds: Long = 0L,
     val sleepLoggedMinutesToday: Long = 0L,
+    val sleepDisplayMinutes: Long = 0L,
+    val sleepIsAfter11AmReset: Boolean = false,
     val todaySleepSessions: List<SleepSessionEntity> = emptyList(),
+    val checklistTemplates: List<ChecklistTemplateEntity> = emptyList(),
+    val completedTickKeysToday: Set<String> = emptySet(),
+    val looksDoneToday: Int = 0,
+    val looksTotalToday: Int = 6,
+    val customChecklistDoneToday: Int = 0,
+    val overallCompletedCount: Int = 0,
+    val overallTotalCount: Int = 5,
     val reduceMotion: Boolean = false
 )
 
@@ -127,14 +140,31 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private val todayWalkFlow = currentLogicalDateFlow.flatMapLatest { repository.observeWalkSessions(it) }
     private val todayEarningsFlow = currentLogicalDateFlow.flatMapLatest { repository.observeEarningEntries(it) }
     private val todaySleepFlow = currentLogicalDateFlow.flatMapLatest { repository.observeSleepSessions(it) }
+    private val activeTemplatesFlow = repository.observeActiveChecklistTemplates()
+    private val todayTicksFlow = currentLogicalDateFlow.flatMapLatest { repository.observeDailyTicks(it) }
+
+    private val checklistTupleFlow = combine(
+        todaySleepFlow,
+        activeTemplatesFlow,
+        todayTicksFlow
+    ) { sleep, templates, ticks ->
+        Triple(sleep, templates, ticks)
+    }
 
     private val sessionsTupleFlow = combine(
         todayStudyFlow,
         todayWalkFlow,
         todayEarningsFlow,
-        todaySleepFlow
-    ) { study, walk, earn, sleep ->
-        SessionsBundle(study, walk, earn, sleep)
+        checklistTupleFlow
+    ) { study, walk, earn, checklistBundle ->
+        SessionsBundle(
+            study = study,
+            walk = walk,
+            earnings = earn,
+            sleep = checklistBundle.first,
+            checklistTemplates = checklistBundle.second,
+            dailyTicks = checklistBundle.third
+        )
     }
 
     val uiState: StateFlow<DashboardUiState> = combine(
@@ -182,28 +212,76 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             ((nowMillis - timerState.sleepStartMillis) / 1000L).coerceAtLeast(0L)
         } else 0L
 
+        val parsedLogicalDate = runCatching { LocalDate.parse(logicalDate) }
+            .getOrElse { LogicalDayClock.logicalDateFor(nowMillis) }
+        val sleepTotalMinutes = dailyLog?.sleepDurationMinutes ?: 0L
+        val sleepDisplayMinutes = LogicalDayClock.computeSleepDisplayMinutes(
+            logicalDate = parsedLogicalDate,
+            totalSleepMinutesToday = sleepTotalMinutes,
+            sessionWakeAndDurations = sessions.sleep.map { it.wakeTimeMillis to it.durationMinutes },
+            nowMillis = nowMillis
+        )
+        val after11AmReset = LogicalDayClock.isAfterSleepDisplayReset(nowMillis, parsedLogicalDate)
+
+        val studyLiveSec = studyBaseSeconds + studyActiveDelta
+        val walkLiveSec = walkBaseSeconds + walkActiveDelta
+        val studyTargetMin = dailyLog?.studyTargetMinutes ?: RolloverEngine.BASE_STUDY_MINUTES
+        val screenMin = dailyLog?.screenTimeMinutes ?: 0
+        val earnTarget = dailyLog?.earningTargetInr ?: RolloverEngine.BASE_EARNING_INR
+        val earnLogged = dailyLog?.earningLoggedInr ?: 0
+
+        val completedKeys = sessions.dailyTicks
+            .filter { it.completed }
+            .map { it.tickKey }
+            .toSet()
+
+        val looksDueToday = LooksMaxingProgram.dueExercisesFor(parsedLogicalDate)
+        val looksDoneCount = looksDueToday.count { it.tickKey in completedKeys }
+        val customDoneCount = sessions.checklistTemplates.count {
+            LooksMaxingProgram.customTickKey(it.id) in completedKeys
+        }
+
+        var pillarsDone = 0
+        if (studyLiveSec >= studyTargetMin * 60L) pillarsDone++
+        if (walkLiveSec >= RolloverEngine.WALK_TARGET_MINUTES * 60L) pillarsDone++
+        if (screenMin <= RolloverEngine.SCREEN_TIME_LIMIT_MINUTES) pillarsDone++
+        if (earnLogged >= earnTarget) pillarsDone++
+        if (sleepTotalMinutes > 0L) pillarsDone++
+
+        val overallDone = pillarsDone + looksDoneCount + customDoneCount
+        val overallTotal = 5 + looksDueToday.size + sessions.checklistTemplates.size
+
         return DashboardUiState(
             logicalDate = logicalDate,
             dayNumber = dailyLog?.dayNumber ?: 1,
-            studyTargetMinutes = dailyLog?.studyTargetMinutes ?: RolloverEngine.BASE_STUDY_MINUTES,
+            studyTargetMinutes = studyTargetMin,
             studyPenaltyMinutes = dailyLog?.studyPenaltyMinutes ?: 0,
-            studyLiveSeconds = studyBaseSeconds + studyActiveDelta,
+            studyLiveSeconds = studyLiveSec,
             studyRunning = timerState.studyRunning,
             consecutiveStudyMisses = timerState.consecutiveStudyMisses,
             todayStudySessions = sessions.study,
-            walkLiveSeconds = walkBaseSeconds + walkActiveDelta,
+            walkLiveSeconds = walkLiveSec,
             walkLiveSteps = walkStepsTotal,
             walkRunning = timerState.walkRunning,
             todayWalkSessions = sessions.walk,
             hasUsageAccess = hasUsageAccess,
-            screenTimeMinutes = dailyLog?.screenTimeMinutes ?: 0,
-            earningTargetInr = dailyLog?.earningTargetInr ?: RolloverEngine.BASE_EARNING_INR,
-            earningLoggedInr = dailyLog?.earningLoggedInr ?: 0,
+            screenTimeMinutes = screenMin,
+            earningTargetInr = earnTarget,
+            earningLoggedInr = earnLogged,
             todayEarnings = sessions.earnings,
             sleepRunning = timerState.sleepRunning,
             sleepLiveElapsedSeconds = sleepElapsedSeconds,
-            sleepLoggedMinutesToday = dailyLog?.sleepDurationMinutes ?: 0L,
+            sleepLoggedMinutesToday = sleepTotalMinutes,
+            sleepDisplayMinutes = sleepDisplayMinutes,
+            sleepIsAfter11AmReset = after11AmReset,
             todaySleepSessions = sessions.sleep,
+            checklistTemplates = sessions.checklistTemplates,
+            completedTickKeysToday = completedKeys,
+            looksDoneToday = looksDoneCount,
+            looksTotalToday = looksDueToday.size,
+            customChecklistDoneToday = customDoneCount,
+            overallCompletedCount = overallDone,
+            overallTotalCount = overallTotal,
             reduceMotion = timerState.reduceMotionOverride
         )
     }
@@ -270,10 +348,36 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun toggleTick(tickKey: String) {
+        viewModelScope.launch {
+            repository.toggleDailyTick(tickKey)
+        }
+    }
+
+    fun setTicksBatch(tickKeys: List<String>, completed: Boolean) {
+        viewModelScope.launch {
+            repository.setDailyTicksBatch(tickKeys, completed)
+        }
+    }
+
+    fun addChecklistItem(title: String) {
+        viewModelScope.launch {
+            repository.addChecklistTemplate(title)
+        }
+    }
+
+    fun removeChecklistItem(id: Long) {
+        viewModelScope.launch {
+            repository.archiveChecklistTemplate(id)
+        }
+    }
+
     private data class SessionsBundle(
         val study: List<StudySessionEntity>,
         val walk: List<WalkSessionEntity>,
         val earnings: List<EarningEntryEntity>,
-        val sleep: List<SleepSessionEntity>
+        val sleep: List<SleepSessionEntity>,
+        val checklistTemplates: List<ChecklistTemplateEntity>,
+        val dailyTicks: List<DailyTickEntity>
     )
 }

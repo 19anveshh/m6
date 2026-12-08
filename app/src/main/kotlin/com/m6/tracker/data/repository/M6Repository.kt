@@ -2,7 +2,9 @@ package com.m6.tracker.data.repository
 
 import com.m6.tracker.data.local.datastore.ActiveTimerState
 import com.m6.tracker.data.local.datastore.M6Preferences
+import com.m6.tracker.data.local.db.ChecklistTemplateEntity
 import com.m6.tracker.data.local.db.DailyLogEntity
+import com.m6.tracker.data.local.db.DailyTickEntity
 import com.m6.tracker.data.local.db.EarningEntryEntity
 import com.m6.tracker.data.local.db.M6Dao
 import com.m6.tracker.data.local.db.SleepSessionEntity
@@ -35,6 +37,12 @@ class M6Repository(
 
     fun observeSleepSessions(logicalDate: String): Flow<List<SleepSessionEntity>> =
         dao.observeSleepSessionsForDate(logicalDate)
+
+    fun observeActiveChecklistTemplates(): Flow<List<ChecklistTemplateEntity>> =
+        dao.observeActiveChecklistTemplates()
+
+    fun observeDailyTicks(logicalDate: String): Flow<List<DailyTickEntity>> =
+        dao.observeDailyTicksForDate(logicalDate)
 
     fun observeStudySessions(logicalDate: String): Flow<List<StudySessionEntity>> =
         dao.observeStudySessionsForDate(logicalDate)
@@ -421,10 +429,26 @@ class M6Repository(
     ) = mutex.withLock {
         if (deltaMinutes == 0) return@withLock
         val todayLog = ensureTodayAndRolloverLocked(nowMillis)
-        val nextMinutes = (todayLog.sleepDurationMinutes + deltaMinutes.toLong()).coerceAtLeast(0L)
-        val actualDelta = nextMinutes - todayLog.sleepDurationMinutes
+        val logicalDate = LocalDate.parse(todayLog.logicalDate)
+        val resetMillis = LogicalDayClock.sleepDisplayResetMillis(logicalDate)
+
+        val actualDelta: Long = if (nowMillis < resetMillis) {
+            val nextMinutes = (todayLog.sleepDurationMinutes + deltaMinutes.toLong()).coerceAtLeast(0L)
+            nextMinutes - todayLog.sleepDurationMinutes
+        } else {
+            val sessionsToday = dao.getSleepSessionsForDate(todayLog.logicalDate)
+            val postResetTotal = LogicalDayClock.computeSleepDisplayMinutes(
+                logicalDate = logicalDate,
+                totalSleepMinutesToday = todayLog.sleepDurationMinutes,
+                sessionWakeAndDurations = sessionsToday.map { it.wakeTimeMillis to it.durationMinutes },
+                nowMillis = nowMillis
+            )
+            val nextPostReset = (postResetTotal + deltaMinutes.toLong()).coerceAtLeast(0L)
+            (nextPostReset - postResetTotal).coerceAtLeast(-todayLog.sleepDurationMinutes)
+        }
         if (actualDelta == 0L) return@withLock
 
+        val nextTotalMinutes = (todayLog.sleepDurationMinutes + actualDelta).coerceAtLeast(0L)
         dao.insertSleepSession(
             SleepSessionEntity(
                 logicalDate = todayLog.logicalDate,
@@ -435,10 +459,67 @@ class M6Repository(
         )
         dao.upsertDailyLog(
             todayLog.copy(
-                sleepDurationMinutes = nextMinutes,
+                sleepDurationMinutes = nextTotalMinutes,
                 updatedAtMillis = nowMillis
             )
         )
+    }
+
+    suspend fun addChecklistTemplate(
+        title: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = mutex.withLock {
+        val cleaned = title.trim()
+        if (cleaned.isEmpty()) return@withLock
+        ensureTodayAndRolloverLocked(nowMillis)
+        val nextOrder = (dao.getMaxChecklistSortOrder() ?: -1) + 1
+        dao.insertChecklistTemplate(
+            ChecklistTemplateEntity(
+                title = cleaned,
+                sortOrder = nextOrder,
+                isArchived = false,
+                createdAtMillis = nowMillis
+            )
+        )
+    }
+
+    suspend fun archiveChecklistTemplate(id: Long) = mutex.withLock {
+        dao.archiveChecklistTemplate(id)
+    }
+
+    suspend fun toggleDailyTick(
+        tickKey: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = mutex.withLock {
+        val todayLog = ensureTodayAndRolloverLocked(nowMillis)
+        val existing = dao.getDailyTick(todayLog.logicalDate, tickKey)
+        val nextCompleted = !(existing?.completed ?: false)
+        dao.upsertDailyTick(
+            DailyTickEntity(
+                logicalDate = todayLog.logicalDate,
+                tickKey = tickKey,
+                completed = nextCompleted,
+                updatedAtMillis = nowMillis
+            )
+        )
+    }
+
+    suspend fun setDailyTicksBatch(
+        tickKeys: List<String>,
+        completed: Boolean,
+        nowMillis: Long = System.currentTimeMillis()
+    ) = mutex.withLock {
+        if (tickKeys.isEmpty()) return@withLock
+        val todayLog = ensureTodayAndRolloverLocked(nowMillis)
+        val entries = tickKeys.distinct().map { key ->
+            DailyTickEntity(
+                logicalDate = todayLog.logicalDate,
+                tickKey = key,
+                completed = completed,
+                updatedAtMillis = nowMillis
+            )
+        }
+        dao.upsertDailyTicks(entries)
     }
 
     suspend fun startSleep(nowMillis: Long = System.currentTimeMillis()) = mutex.withLock {

@@ -3,7 +3,9 @@ package com.m6.tracker.data.backup
 import android.content.Context
 import android.net.Uri
 import com.m6.tracker.data.local.datastore.M6Preferences
+import com.m6.tracker.data.local.db.ChecklistTemplateEntity
 import com.m6.tracker.data.local.db.DailyLogEntity
+import com.m6.tracker.data.local.db.DailyTickEntity
 import com.m6.tracker.data.local.db.EarningEntryEntity
 import com.m6.tracker.data.local.db.M6Dao
 import com.m6.tracker.data.local.db.SleepSessionEntity
@@ -15,7 +17,7 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 data class M6BackupPayload(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val exportedAtMillis: Long,
     val programStartDate: String,
     val lastEvaluatedLogicalDate: String,
@@ -24,7 +26,9 @@ data class M6BackupPayload(
     val studySessions: List<StudySessionEntity>,
     val walkSessions: List<WalkSessionEntity>,
     val earningEntries: List<EarningEntryEntity>,
-    val sleepSessions: List<SleepSessionEntity>
+    val sleepSessions: List<SleepSessionEntity>,
+    val checklistTemplates: List<ChecklistTemplateEntity> = emptyList(),
+    val dailyTicks: List<DailyTickEntity> = emptyList()
 )
 
 class BackupManager(
@@ -41,7 +45,7 @@ class BackupManager(
         val state = prefs.getSnapshot()
         val logs = dao.getAllDailyLogsAsc()
         val payload = M6BackupPayload(
-            schemaVersion = 1,
+            schemaVersion = 2,
             exportedAtMillis = System.currentTimeMillis(),
             programStartDate = state.programStartDate,
             lastEvaluatedLogicalDate = state.lastEvaluatedLogicalDate,
@@ -50,7 +54,9 @@ class BackupManager(
             studySessions = dao.getAllStudySessions(),
             walkSessions = dao.getAllWalkSessions(),
             earningEntries = dao.getAllEarningEntries(),
-            sleepSessions = dao.getAllSleepSessions()
+            sleepSessions = dao.getAllSleepSessions(),
+            checklistTemplates = dao.getAllChecklistTemplates(),
+            dailyTicks = dao.getAllDailyTicks()
         )
         val serialized = json.encodeToString(payload)
         context.contentResolver.openOutputStream(uri)?.use { out ->
@@ -66,7 +72,7 @@ class BackupManager(
         } ?: error("Unable to read backup file.")
 
         val payload = json.decodeFromString<M6BackupPayload>(raw)
-        require(payload.schemaVersion == 1) {
+        require(payload.schemaVersion in 1..2) {
             "Unsupported backup schema version: ${payload.schemaVersion}"
         }
         require(payload.programStartDate.isNotBlank()) {
@@ -94,13 +100,18 @@ class BackupManager(
         require(payload.sleepSessions.all { it.logicalDate in logDates }) {
             "Backup integrity error: sleep session references missing day."
         }
+        require(payload.dailyTicks.all { it.logicalDate in logDates }) {
+            "Backup integrity error: tick entry references missing day."
+        }
 
         dao.replaceAllData(
             dailyLogs = payload.dailyLogs,
             studySessions = payload.studySessions,
             walkSessions = payload.walkSessions,
             earningEntries = payload.earningEntries,
-            sleepSessions = payload.sleepSessions
+            sleepSessions = payload.sleepSessions,
+            checklistTemplates = payload.checklistTemplates,
+            dailyTicks = payload.dailyTicks
         )
         prefs.restoreBackupMeta(
             programStartDate = payload.programStartDate,

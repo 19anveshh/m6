@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -22,10 +23,10 @@ interface M6Dao {
     @Query("SELECT * FROM daily_logs ORDER BY logicalDate ASC")
     suspend fun getAllDailyLogsAsc(): List<DailyLogEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertDailyLog(log: DailyLogEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertDailyLogs(logs: List<DailyLogEntity>)
 
     // Study sessions
@@ -80,6 +81,49 @@ interface M6Dao {
     @Query("SELECT * FROM sleep_sessions WHERE logicalDate = :date ORDER BY wakeTimeMillis DESC")
     fun observeSleepSessionsForDate(date: String): Flow<List<SleepSessionEntity>>
 
+    @Query("SELECT * FROM sleep_sessions WHERE logicalDate = :date ORDER BY wakeTimeMillis ASC")
+    suspend fun getSleepSessionsForDate(date: String): List<SleepSessionEntity>
+
+    // Custom Checklist Templates & Daily Tick Boxes
+    @Query("SELECT * FROM checklist_templates WHERE isArchived = 0 ORDER BY sortOrder ASC, id ASC")
+    fun observeActiveChecklistTemplates(): Flow<List<ChecklistTemplateEntity>>
+
+    @Query("SELECT * FROM checklist_templates ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllChecklistTemplates(): List<ChecklistTemplateEntity>
+
+    @Query("SELECT MAX(sortOrder) FROM checklist_templates")
+    suspend fun getMaxChecklistSortOrder(): Int?
+
+    @Insert
+    suspend fun insertChecklistTemplate(template: ChecklistTemplateEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertChecklistTemplates(templates: List<ChecklistTemplateEntity>)
+
+    @Query("UPDATE checklist_templates SET isArchived = 1 WHERE id = :id")
+    suspend fun archiveChecklistTemplate(id: Long)
+
+    @Query("SELECT * FROM daily_ticks WHERE logicalDate = :date")
+    fun observeDailyTicksForDate(date: String): Flow<List<DailyTickEntity>>
+
+    @Query("SELECT * FROM daily_ticks WHERE logicalDate = :date AND tickKey = :tickKey LIMIT 1")
+    suspend fun getDailyTick(date: String, tickKey: String): DailyTickEntity?
+
+    @Query("SELECT * FROM daily_ticks ORDER BY logicalDate ASC, tickKey ASC")
+    suspend fun getAllDailyTicks(): List<DailyTickEntity>
+
+    @Upsert
+    suspend fun upsertDailyTick(tick: DailyTickEntity)
+
+    @Upsert
+    suspend fun upsertDailyTicks(ticks: List<DailyTickEntity>)
+
+    @Query("DELETE FROM daily_ticks")
+    suspend fun clearDailyTicks()
+
+    @Query("DELETE FROM checklist_templates")
+    suspend fun clearChecklistTemplates()
+
     @Query("DELETE FROM study_sessions")
     suspend fun clearStudySessions()
 
@@ -101,8 +145,12 @@ interface M6Dao {
         studySessions: List<StudySessionEntity>,
         walkSessions: List<WalkSessionEntity>,
         earningEntries: List<EarningEntryEntity>,
-        sleepSessions: List<SleepSessionEntity>
+        sleepSessions: List<SleepSessionEntity>,
+        checklistTemplates: List<ChecklistTemplateEntity> = emptyList(),
+        dailyTicks: List<DailyTickEntity> = emptyList()
     ) {
+        clearDailyTicks()
+        clearChecklistTemplates()
         clearStudySessions()
         clearWalkSessions()
         clearEarningEntries()
@@ -114,5 +162,11 @@ interface M6Dao {
         insertWalkSessions(walkSessions)
         insertEarningEntries(earningEntries)
         insertSleepSessions(sleepSessions)
+        if (checklistTemplates.isNotEmpty()) {
+            insertChecklistTemplates(checklistTemplates)
+        }
+        if (dailyTicks.isNotEmpty()) {
+            upsertDailyTicks(dailyTicks)
+        }
     }
 }
