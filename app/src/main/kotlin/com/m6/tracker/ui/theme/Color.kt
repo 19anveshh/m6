@@ -20,8 +20,8 @@ object M6Colors {
 
     val PureWhite = Color(0xFFFFFFFF)
     val EmeraldMint = Color(0xFF34D399)   // Goal cleared & Add (+)
-    val SignalAmber = Color(0xFFFBBF24)   // 2h warning & study penalty
-    val AlertRed = Color(0xFFF87171)      // 2h 30m limit hit & Subtract (-)
+    val SignalAmber = Color(0xFFFBBF24)   // 2h 30m warning & study penalty
+    val AlertRed = Color(0xFFF87171)      // 3h 00m limit hit & Subtract (-)
     val CyanAccent = Color(0xFF38BDF8)    // Walk 3D radar
     val IndigoAccent = Color(0xFFA78BFA)  // Sleep 3D orbits
 }

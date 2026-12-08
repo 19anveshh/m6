@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
  * evaluated at each 4:00 AM logical day boundary.
  */
 object RolloverEngine {
-    const val BASE_STUDY_MINUTES = 360
+    const val BASE_STUDY_MINUTES = 120
     const val MAX_STUDY_MINUTES = 720
     const val FIRST_MISS_MULTIPLIER = 1.6
     const val REPEAT_MISS_MULTIPLIER = 2.2
@@ -19,8 +19,9 @@ object RolloverEngine {
     const val MAX_EARNING_INR = 1600
 
     const val WALK_TARGET_MINUTES = 30
-    const val SCREEN_TIME_LIMIT_MINUTES = 150
-    const val SCREEN_TIME_WARNING_MINUTES = 120
+    const val SCREEN_TIME_LIMIT_MINUTES = 180
+    const val SCREEN_TIME_WARNING_MINUTES = 150
+    const val SLEEP_TARGET_MINUTES = 360
 
     data class StudyRolloverResult(
         val nextTargetMinutes: Int,

@@ -34,33 +34,54 @@ class RolloverAndClockTest {
     }
 
     @Test
-    fun `study rollover applies 1_6x then 2_2x and caps at 12 hours`() {
+    fun `study rollover applies 1_6x then 2_2x from 2h base and caps at 12 hours`() {
+        // Base = 120m (2h). Studied 60m -> R = 60m -> 120 + 60 * 1.6 = 216m (96m penalty)
         val miss1 = RolloverEngine.computeNextStudyTarget(
-            yesterdayTargetMinutes = 360,
-            yesterdayStudiedSeconds = 300L * 60L,
+            yesterdayTargetMinutes = 120,
+            yesterdayStudiedSeconds = 60L * 60L,
             previousConsecutiveMisses = 0
         )
-        assertEquals(456, miss1.nextTargetMinutes)
+        assertEquals(216, miss1.nextTargetMinutes)
         assertEquals(96, miss1.penaltyMinutes)
         assertEquals(1, miss1.newConsecutiveMisses)
 
+        // Day 2: studied 0m of 216m -> R = 216m -> 120 + 216 * 2.2 = 595m (475m penalty)
         val miss2 = RolloverEngine.computeNextStudyTarget(
-            yesterdayTargetMinutes = 456,
-            yesterdayStudiedSeconds = 256L * 60L,
+            yesterdayTargetMinutes = 216,
+            yesterdayStudiedSeconds = 0L,
             previousConsecutiveMisses = miss1.newConsecutiveMisses
         )
-        assertEquals(720, miss2.nextTargetMinutes)
-        assertEquals(360, miss2.penaltyMinutes)
+        assertEquals(595, miss2.nextTargetMinutes)
+        assertEquals(475, miss2.penaltyMinutes)
         assertEquals(2, miss2.newConsecutiveMisses)
+
+        // Day 3 miss -> capped at 720m (12h)
+        val miss3 = RolloverEngine.computeNextStudyTarget(
+            yesterdayTargetMinutes = 595,
+            yesterdayStudiedSeconds = 0L,
+            previousConsecutiveMisses = miss2.newConsecutiveMisses
+        )
+        assertEquals(720, miss3.nextTargetMinutes)
+        assertEquals(600, miss3.penaltyMinutes)
+        assertEquals(3, miss3.newConsecutiveMisses)
 
         val cleared = RolloverEngine.computeNextStudyTarget(
             yesterdayTargetMinutes = 720,
             yesterdayStudiedSeconds = 720L * 60L,
-            previousConsecutiveMisses = 2
+            previousConsecutiveMisses = 3
         )
-        assertEquals(360, cleared.nextTargetMinutes)
+        assertEquals(120, cleared.nextTargetMinutes)
         assertEquals(0, cleared.penaltyMinutes)
         assertEquals(0, cleared.newConsecutiveMisses)
+    }
+
+    @Test
+    fun `screen time limit is 3h and sleep minimum is 6h`() {
+        assertEquals(100, RolloverEngine.BASE_EARNING_INR)
+        assertEquals(120, RolloverEngine.BASE_STUDY_MINUTES)
+        assertEquals(180, RolloverEngine.SCREEN_TIME_LIMIT_MINUTES)
+        assertEquals(150, RolloverEngine.SCREEN_TIME_WARNING_MINUTES)
+        assertEquals(360, RolloverEngine.SLEEP_TARGET_MINUTES)
     }
 
     @Test
@@ -80,12 +101,12 @@ class RolloverAndClockTest {
         val day3 = LocalDate.of(2026, 12, 3)
         val day4 = LocalDate.of(2026, 12, 4)
 
-        // Day 1: studied 240m of 360m (R = 120m), earned ₹0 of ₹100
+        // Day 1: studied 60m of 120m (R = 60m), earned ₹0 of ₹100
         val seed = mapOf(
             day1 to RolloverEngine.RolloverDayRecord(
                 logicalDate = day1,
-                studyTargetMinutes = 360,
-                studyCompletedSeconds = 240L * 60L,
+                studyTargetMinutes = 120,
+                studyCompletedSeconds = 60L * 60L,
                 earningTargetInr = 100,
                 earningLoggedInr = 0
             )
@@ -99,19 +120,19 @@ class RolloverAndClockTest {
             initialConsecutiveMisses = 0
         )
 
-        // Day 2: 360 + 120 * 1.6 = 552m, ₹200
+        // Day 2: 120 + 60 * 1.6 = 216m, ₹200
         val recDay2 = firstRun.updatedRecords.getValue(day2)
-        assertEquals(552, recDay2.studyTargetMinutes)
+        assertEquals(216, recDay2.studyTargetMinutes)
         assertEquals(200, recDay2.earningTargetInr)
         assertTrue(recDay2.isRolledOver)
 
-        // Day 3: Day 2 missed completely -> 360 + 552 * 2.2 = 1574 -> capped 720m, ₹400
+        // Day 3: Day 2 missed completely -> 120 + 216 * 2.2 = 595m, ₹400
         val recDay3 = firstRun.updatedRecords.getValue(day3)
-        assertEquals(720, recDay3.studyTargetMinutes)
+        assertEquals(595, recDay3.studyTargetMinutes)
         assertEquals(400, recDay3.earningTargetInr)
         assertTrue(recDay3.isRolledOver)
 
-        // Day 4: Day 3 missed completely -> capped 720m, ₹800, streak = 3
+        // Day 4: Day 3 missed completely -> 120 + 595 * 2.2 = 1429 -> capped 720m, ₹800, streak = 3
         val recDay4 = firstRun.updatedRecords.getValue(day4)
         assertEquals(720, recDay4.studyTargetMinutes)
         assertEquals(800, recDay4.earningTargetInr)

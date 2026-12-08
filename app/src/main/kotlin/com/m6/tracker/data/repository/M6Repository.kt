@@ -164,7 +164,20 @@ class M6Repository(
             prefs.updateRolloverCursor(todayStr, catchUp.consecutiveStudyMisses)
         }
 
-        val todayLog = getOrCreateLog(todayStr, LogicalDayClock.dayNumberFor(programStart, today))
+        var todayLog = getOrCreateLog(todayStr, LogicalDayClock.dayNumberFor(programStart, today))
+        if (!state.targetsRecalibratedV3) {
+            if (!todayLog.isRolledOver) {
+                todayLog = todayLog.copy(
+                    studyTargetMinutes = RolloverEngine.BASE_STUDY_MINUTES,
+                    studyPenaltyMinutes = 0,
+                    earningTargetInr = RolloverEngine.BASE_EARNING_INR,
+                    updatedAtMillis = nowMillis
+                )
+                dao.upsertDailyLog(todayLog)
+            }
+            prefs.markTargetsRecalibratedV3()
+            state = prefs.getSnapshot()
+        }
         if (!state.studyRunning && state.studyActiveLogicalDate != todayStr) {
             prefs.resetStudyAccumulatedForNewDay(todayLog.studyCompletedSeconds, todayStr)
         }

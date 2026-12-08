@@ -52,7 +52,7 @@ fun OverallChecklistScreen(
     val walkDone = state.walkLiveSeconds >= RolloverEngine.WALK_TARGET_MINUTES * 60L
     val screenDone = state.screenTimeMinutes <= RolloverEngine.SCREEN_TIME_LIMIT_MINUTES
     val earningDone = state.earningLoggedInr >= state.earningTargetInr
-    val sleepDone = state.sleepLoggedMinutesToday > 0L
+    val sleepDone = state.sleepLoggedMinutesToday >= RolloverEngine.SLEEP_TARGET_MINUTES.toLong()
 
     val allToggleableKeys = buildList {
         looksDueToday.forEach { add(it.tickKey) }
@@ -127,9 +127,9 @@ fun OverallChecklistScreen(
                     onToggle = { onNavigatePage(M6Page.WALK) }
                 )
                 M6TickBoxRow(
-                    title = "Screen Time (≤ 2h 30m)",
+                    title = "Screen Time (≤ 3h 00m)",
                     subtitle = if (state.hasUsageAccess) {
-                        "${formatMinutesCompact(state.screenTimeMinutes)} / 2h 30m"
+                        "${formatMinutesCompact(state.screenTimeMinutes)} / 3h 00m"
                     } else {
                         "Grant Usage Access"
                     },
@@ -149,11 +149,11 @@ fun OverallChecklistScreen(
                     onToggle = { onNavigatePage(M6Page.EARNING) }
                 )
                 M6TickBoxRow(
-                    title = "Sleep Logged",
-                    subtitle = if (sleepDone) {
-                        "Saved today: ${formatMinutesCompact(state.sleepLoggedMinutesToday.toInt())}"
+                    title = "Sleep (6h 00m min)",
+                    subtitle = if (state.sleepLoggedMinutesToday > 0L) {
+                        "Saved today: ${formatMinutesCompact(state.sleepLoggedMinutesToday.toInt())} / 6h 00m min"
                     } else {
-                        "Tap to start or log sleep"
+                        "0h 00m / 6h 00m min • Tap to log"
                     },
                     checked = sleepDone,
                     reduceMotion = state.reduceMotion,

@@ -268,9 +268,9 @@ private fun DayDetailSheetContent(cell: HeatmapCell) {
             val walkMin = (log.walkDurationSeconds / 60L).toInt()
             DetailMetricRow("Study", "${formatMinutesCompact(studyMin)} / ${formatMinutesCompact(log.studyTargetMinutes)}", log.isStudyComplete)
             DetailMetricRow("Walk", "${walkMin}m / ${RolloverEngine.WALK_TARGET_MINUTES}m (${log.walkSteps} steps)", log.isWalkComplete)
-            DetailMetricRow("Screen Time", "${formatMinutesCompact(log.screenTimeMinutes)} / 2h 30m", log.isScreenTimeUnderLimit)
+            DetailMetricRow("Screen Time", "${formatMinutesCompact(log.screenTimeMinutes)} / 3h 00m", log.isScreenTimeUnderLimit)
             DetailMetricRow("Earnings", "₹${log.earningLoggedInr} / ₹${log.earningTargetInr}", log.isEarningComplete)
-            DetailMetricRow("Sleep", if (log.sleepDurationMinutes > 0L) formatMinutesCompact(log.sleepDurationMinutes.toInt()) else "Not logged", log.isSleepLogged)
+            DetailMetricRow("Sleep", if (log.sleepDurationMinutes > 0L) "${formatMinutesCompact(log.sleepDurationMinutes.toInt())} / 6h 00m" else "0h 00m / 6h 00m min", log.isSleepLogged)
         }
         Spacer(modifier = Modifier.height(24.dp))
     }

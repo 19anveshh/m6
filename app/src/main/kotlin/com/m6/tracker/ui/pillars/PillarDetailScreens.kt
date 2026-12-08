@@ -125,7 +125,7 @@ fun StudyDetailScreen(
 
     PillarPageScaffold(
         title = "Study Focus",
-        subtitle = "6h daily base + penalty rollover (12h max)",
+        subtitle = "2h daily min + penalty rollover (12h max)",
         onBack = onBack,
         bottomCta = {
             TactilePrimaryButton(
@@ -182,7 +182,7 @@ fun StudyDetailScreen(
             ObsidianGlassCard(contentPadding = 16.dp) {
                 Text("Rollover breakdown", style = MaterialTheme.typography.titleMedium, color = M6Colors.BoneText)
                 Spacer(modifier = Modifier.height(8.dp))
-                MetricRow("Base target", "6h 00m", M6Colors.BoneText)
+                MetricRow("Base minimum", "2h 00m", M6Colors.BoneText)
                 MetricRow(
                     "Penalty carried",
                     if (state.studyPenaltyMinutes > 0) "+${formatMinutesCompact(state.studyPenaltyMinutes)}" else "None",
@@ -342,7 +342,7 @@ fun ScreenTimeDetailScreen(
 
     PillarPageScaffold(
         title = "Phone Screen Time",
-        subtitle = "Max 2h 30m daily • M6 excluded",
+        subtitle = "Max 3h 00m daily • M6 excluded",
         onBack = onBack,
         bottomCta = {
             if (!state.hasUsageAccess) {
@@ -412,7 +412,7 @@ fun ScreenTimeDetailScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (used > limit) "Over 2h 30m limit" else "of 2h 30m max",
+                            text = if (used > limit) "Over 3h 00m limit" else "of 3h 00m max",
                             style = MaterialTheme.typography.bodyMedium,
                             color = M6Colors.MutedSilver
                         )
@@ -440,8 +440,8 @@ fun ScreenTimeDetailScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 MetricRow("Cycle window", "4:00 AM – Now", M6Colors.BoneText)
                 MetricRow("M6 excluded", "Yes (never penalized)", M6Colors.EmeraldMint)
-                MetricRow("2h 00m warning", if (used >= warn) "Triggered" else "Armed", if (used >= warn) M6Colors.SignalAmber else M6Colors.MutedSilver)
-                MetricRow("2h 30m cap", if (used >= limit) "Reached" else "Armed", if (used >= limit) M6Colors.AlertRed else M6Colors.MutedSilver)
+                MetricRow("2h 30m warning", if (used >= warn) "Triggered" else "Armed", if (used >= warn) M6Colors.SignalAmber else M6Colors.MutedSilver)
+                MetricRow("3h 00m cap", if (used >= limit) "Reached" else "Armed", if (used >= limit) M6Colors.AlertRed else M6Colors.MutedSilver)
             }
         }
     }
@@ -596,7 +596,7 @@ fun SleepDetailScreen(
 
     PillarPageScaffold(
         title = "Sleep",
-        subtitle = "Resets at 11:00 AM • Saved permanently in History",
+        subtitle = "6h 00m min • Resets screen at 11:00 AM",
         onBack = onBack,
         bottomCta = {
             TactilePrimaryButton(
@@ -645,15 +645,21 @@ fun SleepDetailScreen(
             ObsidianGlassCard(contentPadding = 16.dp) {
                 Text("Sleep cycle status", style = MaterialTheme.typography.titleMedium, color = M6Colors.BoneText)
                 Spacer(modifier = Modifier.height(8.dp))
+                MetricRow("Daily minimum", "6h 00m", M6Colors.IndigoAccent)
                 MetricRow(
                     "Active screen cycle",
                     if (state.sleepIsAfter11AmReset) "Post-11:00 AM (Tonight)" else "Morning (Before 11 AM)",
                     M6Colors.BoneText
                 )
+                val sleepGoalMet = state.sleepLoggedMinutesToday >= RolloverEngine.SLEEP_TARGET_MINUTES.toLong()
                 MetricRow(
                     "Saved in History today",
                     if (state.sleepLoggedMinutesToday > 0L) formatMinutesCompact(state.sleepLoggedMinutesToday.toInt()) else "None yet",
-                    if (state.sleepLoggedMinutesToday > 0L) M6Colors.EmeraldMint else M6Colors.MutedSilver
+                    when {
+                        sleepGoalMet -> M6Colors.EmeraldMint
+                        state.sleepLoggedMinutesToday > 0L -> M6Colors.SignalAmber
+                        else -> M6Colors.MutedSilver
+                    }
                 )
                 MetricRow("Display reset time", "11:00 AM daily", M6Colors.IndigoAccent)
             }

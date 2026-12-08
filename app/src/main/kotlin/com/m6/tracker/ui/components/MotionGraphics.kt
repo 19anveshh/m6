@@ -231,7 +231,7 @@ fun Walk3DRadarStage(
 }
 
 /**
- * 3D Perspective Tilted Gauge for Screen Time (2h 30m cap).
+ * 3D Perspective Tilted Gauge for Screen Time (3h 00m cap).
  */
 @Composable
 fun Screen3DGaugeStage(

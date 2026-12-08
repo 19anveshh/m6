@@ -39,7 +39,7 @@ data class DailyLogEntity(
         get() = earningLoggedInr >= earningTargetInr
 
     val isSleepLogged: Boolean
-        get() = sleepDurationMinutes > 0L
+        get() = sleepDurationMinutes >= RolloverEngine.SLEEP_TARGET_MINUTES.toLong()
 
     fun completedPillarsCount(): Int {
         var count = 0

@@ -37,7 +37,8 @@ data class ActiveTimerState(
     val screenAlert2h30SentDate: String = "",
     val screenTimeOffsetDate: String = "",
     val screenTimeOffsetMinutes: Int = 0,
-    val reduceMotionOverride: Boolean = false
+    val reduceMotionOverride: Boolean = false,
+    val targetsRecalibratedV3: Boolean = false
 )
 
 class M6Preferences(private val context: Context) {
@@ -67,6 +68,7 @@ class M6Preferences(private val context: Context) {
         val SCREEN_TIME_OFFSET_DATE = stringPreferencesKey("screen_time_offset_date")
         val SCREEN_TIME_OFFSET_MINUTES = intPreferencesKey("screen_time_offset_minutes")
         val REDUCE_MOTION_OVERRIDE = booleanPreferencesKey("reduce_motion_override")
+        val TARGETS_RECALIBRATED_V3 = booleanPreferencesKey("targets_recalibrated_v3")
     }
 
     val stateFlow: Flow<ActiveTimerState> = context.m6DataStore.data.map { prefs ->
@@ -90,7 +92,8 @@ class M6Preferences(private val context: Context) {
             screenAlert2h30SentDate = prefs[Keys.SCREEN_ALERT_2H30_SENT_DATE] ?: "",
             screenTimeOffsetDate = prefs[Keys.SCREEN_TIME_OFFSET_DATE] ?: "",
             screenTimeOffsetMinutes = prefs[Keys.SCREEN_TIME_OFFSET_MINUTES] ?: 0,
-            reduceMotionOverride = prefs[Keys.REDUCE_MOTION_OVERRIDE] ?: false
+            reduceMotionOverride = prefs[Keys.REDUCE_MOTION_OVERRIDE] ?: false,
+            targetsRecalibratedV3 = prefs[Keys.TARGETS_RECALIBRATED_V3] ?: false
         )
     }
 
@@ -222,6 +225,13 @@ class M6Preferences(private val context: Context) {
     suspend fun setReduceMotionOverride(enabled: Boolean) {
         context.m6DataStore.edit { prefs ->
             prefs[Keys.REDUCE_MOTION_OVERRIDE] = enabled
+        }
+    }
+
+    suspend fun markTargetsRecalibratedV3() {
+        context.m6DataStore.edit { prefs ->
+            prefs[Keys.TARGETS_RECALIBRATED_V3] = true
+            prefs[Keys.CONSECUTIVE_STUDY_MISSES] = 0
         }
     }
 

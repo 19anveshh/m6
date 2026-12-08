@@ -246,7 +246,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         if (walkLiveSec >= RolloverEngine.WALK_TARGET_MINUTES * 60L) pillarsDone++
         if (screenMin <= RolloverEngine.SCREEN_TIME_LIMIT_MINUTES) pillarsDone++
         if (earnLogged >= earnTarget) pillarsDone++
-        if (sleepTotalMinutes > 0L) pillarsDone++
+        if (sleepTotalMinutes >= RolloverEngine.SLEEP_TARGET_MINUTES.toLong()) pillarsDone++
 
         val overallDone = pillarsDone + looksDoneCount + customDoneCount
         val overallTotal = 5 + looksDueToday.size + sessions.checklistTemplates.size

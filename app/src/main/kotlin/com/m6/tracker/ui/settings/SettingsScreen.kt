@@ -210,7 +210,7 @@ fun SettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 PermissionRow(
-                    title = "Usage Access (2h 30m screen limit)",
+                    title = "Usage Access (3h 00m screen limit)",
                     granted = state.hasUsageAccess,
                     reduceMotion = state.reduceMotionOverride,
                     onConfigure = {

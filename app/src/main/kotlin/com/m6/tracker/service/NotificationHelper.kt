@@ -38,7 +38,7 @@ object NotificationHelper {
             "Screen Time Alerts",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Alerts at 2h 00m and 2h 30m daily phone usage."
+            description = "Alerts at 2h 30m and 3h 00m daily phone usage."
         }
 
         manager.createNotificationChannel(timerChannel)
@@ -96,14 +96,14 @@ object NotificationHelper {
         val formatted = "${hours}h ${mins.toString().padStart(2, '0')}m"
 
         val title = if (isLimitReached) {
-            "M6 Limit Hit: 2h 30m Reached"
+            "M6 Limit Hit: 3h 00m Reached"
         } else {
             "M6 Warning: 30m Screen Time Left"
         }
         val body = if (isLimitReached) {
             "Phone usage is $formatted today (excluding M6). Lock your phone and lock in."
         } else {
-            "Phone usage is $formatted today (excluding M6). Strict cap is 2h 30m."
+            "Phone usage is $formatted today (excluding M6). Strict cap is 3h 00m."
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
