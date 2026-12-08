@@ -114,7 +114,7 @@ fun OverallChecklistScreen(
                     checked = studyDone,
                     reduceMotion = state.reduceMotion,
                     accentColor = M6Colors.EmeraldMint,
-                    badgeText = "OPEN ->",
+                    badgeText = if (studyDone) "✓ DONE" else "OPEN ->",
                     onToggle = { onNavigatePage(M6Page.STUDY) }
                 )
                 M6TickBoxRow(
@@ -123,7 +123,7 @@ fun OverallChecklistScreen(
                     checked = walkDone,
                     reduceMotion = state.reduceMotion,
                     accentColor = M6Colors.CyanAccent,
-                    badgeText = "OPEN ->",
+                    badgeText = if (walkDone) "✓ DONE" else "OPEN ->",
                     onToggle = { onNavigatePage(M6Page.WALK) }
                 )
                 M6TickBoxRow(
@@ -136,7 +136,7 @@ fun OverallChecklistScreen(
                     checked = screenDone,
                     reduceMotion = state.reduceMotion,
                     accentColor = if (screenDone) M6Colors.EmeraldMint else M6Colors.AlertRed,
-                    badgeText = "OPEN ->",
+                    badgeText = if (screenDone) "✓ OK" else "OVER",
                     onToggle = { onNavigatePage(M6Page.SCREEN_TIME) }
                 )
                 M6TickBoxRow(
@@ -145,7 +145,7 @@ fun OverallChecklistScreen(
                     checked = earningDone,
                     reduceMotion = state.reduceMotion,
                     accentColor = M6Colors.EmeraldMint,
-                    badgeText = "OPEN ->",
+                    badgeText = if (earningDone) "✓ DONE" else "OPEN ->",
                     onToggle = { onNavigatePage(M6Page.EARNING) }
                 )
                 M6TickBoxRow(
@@ -158,7 +158,7 @@ fun OverallChecklistScreen(
                     checked = sleepDone,
                     reduceMotion = state.reduceMotion,
                     accentColor = M6Colors.IndigoAccent,
-                    badgeText = "OPEN ->",
+                    badgeText = if (sleepDone) "✓ DONE" else "OPEN ->",
                     onToggle = { onNavigatePage(M6Page.SLEEP) }
                 )
             }

@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.m6.tracker.domain.LogicalDayClock
+import com.m6.tracker.domain.RolloverEngine
 import com.m6.tracker.ui.checklist.DailyChecklistScreen
 import com.m6.tracker.ui.checklist.LooksMaxingScreen
 import com.m6.tracker.ui.checklist.OverallChecklistScreen
@@ -362,22 +363,29 @@ private fun TopLeftSlideDrawer(
     onSelectPage: (M6Page) -> Unit,
     onClose: () -> Unit
 ) {
+    val studyDone = state.studyLiveSeconds >= state.studyTargetMinutes * 60L
+    val walkDone = state.walkLiveSeconds >= RolloverEngine.WALK_TARGET_MINUTES * 60L
+    val earnDone = state.earningLoggedInr >= state.earningTargetInr
+    val sleepDone = state.sleepLoggedMinutesToday >= RolloverEngine.SLEEP_TARGET_MINUTES.toLong()
     val items = listOf(
         Triple(M6Page.HOME, "Home", "Quote"),
         Triple(M6Page.OVERALL, "Overall Checklist", "${state.overallCompletedCount} / ${state.overallTotalCount}"),
         Triple(M6Page.LOOKS_MAXING, "Looks Maxing", "${state.looksDoneToday} / ${state.looksTotalToday}"),
         Triple(M6Page.CHECKLIST, "Daily Checklist", "${state.customChecklistDoneToday} / ${state.checklistTemplates.size}"),
-        Triple(M6Page.STUDY, "Study Focus", formatHms(state.studyLiveSeconds)),
-        Triple(M6Page.WALK, "Dedicated Walk", "${formatMsOrHms(state.walkLiveSeconds)} • ${state.walkLiveSteps} st"),
+        Triple(M6Page.STUDY, "Study Focus", if (studyDone) "✓ ${formatHms(state.studyLiveSeconds)}" else formatHms(state.studyLiveSeconds)),
+        Triple(M6Page.WALK, "Dedicated Walk", if (walkDone) "✓ ${formatMsOrHms(state.walkLiveSeconds)}" else "${formatMsOrHms(state.walkLiveSeconds)} • ${state.walkLiveSteps} st"),
         Triple(M6Page.SCREEN_TIME, "Screen Time", if (state.hasUsageAccess) formatMinutesCompact(state.screenTimeMinutes) else "Allow Access"),
-        Triple(M6Page.EARNING, "Daily Earning", "₹${state.earningLoggedInr} / ₹${state.earningTargetInr}"),
+        Triple(M6Page.EARNING, "Daily Earning", if (earnDone) "✓ ₹${state.earningLoggedInr}" else "₹${state.earningLoggedInr} / ₹${state.earningTargetInr}"),
         Triple(
             M6Page.SLEEP,
             "Sleep",
-            if (state.sleepRunning) formatHms(state.sleepLiveElapsedSeconds)
-            else formatMinutesCompact(state.sleepDisplayMinutes.toInt())
+            when {
+                state.sleepRunning -> formatHms(state.sleepLiveElapsedSeconds)
+                sleepDone -> "✓ 6h+ (${formatMinutesCompact(state.sleepDisplayMinutes.toInt())})"
+                else -> formatMinutesCompact(state.sleepDisplayMinutes.toInt())
+            }
         ),
-        Triple(M6Page.HISTORY, "180-Day Heatmap", "Day ${state.dayNumber}"),
+        Triple(M6Page.HISTORY, "Heatmap & Graphs", "Day ${state.dayNumber}"),
         Triple(M6Page.SETTINGS, "Backup & Settings", "JSON")
     )
 

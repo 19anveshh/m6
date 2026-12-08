@@ -1,6 +1,8 @@
 package com.m6.tracker.domain
 
+import com.m6.tracker.data.local.db.DailyLogEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -82,6 +84,11 @@ class RolloverAndClockTest {
         assertEquals(180, RolloverEngine.SCREEN_TIME_LIMIT_MINUTES)
         assertEquals(150, RolloverEngine.SCREEN_TIME_WARNING_MINUTES)
         assertEquals(360, RolloverEngine.SLEEP_TARGET_MINUTES)
+
+        assertFalse(DailyLogEntity(logicalDate = "2026-12-08", dayNumber = 1, sleepDurationMinutes = 359L).isSleepLogged)
+        assertTrue(DailyLogEntity(logicalDate = "2026-12-08", dayNumber = 1, sleepDurationMinutes = 360L).isSleepLogged)
+        assertTrue(DailyLogEntity(logicalDate = "2026-12-08", dayNumber = 1, screenTimeMinutes = 180).isScreenTimeUnderLimit)
+        assertFalse(DailyLogEntity(logicalDate = "2026-12-08", dayNumber = 1, screenTimeMinutes = 181).isScreenTimeUnderLimit)
     }
 
     @Test

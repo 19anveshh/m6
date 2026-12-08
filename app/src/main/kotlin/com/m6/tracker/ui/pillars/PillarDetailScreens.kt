@@ -273,10 +273,11 @@ fun WalkDetailScreen(
                             color = M6Colors.CyanAccent
                         )
                         Spacer(modifier = Modifier.height(4.dp))
+                        val walkDone = state.walkLiveSeconds >= RolloverEngine.WALK_TARGET_MINUTES * 60L
                         Text(
-                            text = "${formatMsOrHms(state.walkLiveSeconds)} / 30:00",
+                            text = if (walkDone) "✓ 30:00 Goal Cleared" else "${formatMsOrHms(state.walkLiveSeconds)} / 30:00",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = M6Colors.MutedSilver
+                            color = if (walkDone) M6Colors.EmeraldMint else M6Colors.MutedSilver
                         )
                     }
                 }
@@ -478,9 +479,9 @@ fun EarningDetailScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Goal ₹${state.earningTargetInr}",
+                            text = if (done) "✓ Goal ₹${state.earningTargetInr} Done" else "Goal ₹${state.earningTargetInr}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = M6Colors.MutedSilver
+                            color = if (done) M6Colors.EmeraldMint else M6Colors.MutedSilver
                         )
                     }
                 }
@@ -645,13 +646,17 @@ fun SleepDetailScreen(
             ObsidianGlassCard(contentPadding = 16.dp) {
                 Text("Sleep cycle status", style = MaterialTheme.typography.titleMedium, color = M6Colors.BoneText)
                 Spacer(modifier = Modifier.height(8.dp))
-                MetricRow("Daily minimum", "6h 00m", M6Colors.IndigoAccent)
+                val sleepGoalMet = state.sleepLoggedMinutesToday >= RolloverEngine.SLEEP_TARGET_MINUTES.toLong()
+                MetricRow(
+                    "6h 00m minimum",
+                    if (sleepGoalMet) "✓ Completed" else "Pending (${formatMinutesCompact((RolloverEngine.SLEEP_TARGET_MINUTES.toLong() - state.sleepLoggedMinutesToday).coerceAtLeast(0L).toInt())} left)",
+                    if (sleepGoalMet) M6Colors.EmeraldMint else M6Colors.SignalAmber
+                )
                 MetricRow(
                     "Active screen cycle",
                     if (state.sleepIsAfter11AmReset) "Post-11:00 AM (Tonight)" else "Morning (Before 11 AM)",
                     M6Colors.BoneText
                 )
-                val sleepGoalMet = state.sleepLoggedMinutesToday >= RolloverEngine.SLEEP_TARGET_MINUTES.toLong()
                 MetricRow(
                     "Saved in History today",
                     if (state.sleepLoggedMinutesToday > 0L) formatMinutesCompact(state.sleepLoggedMinutesToday.toInt()) else "None yet",

@@ -26,7 +26,11 @@ data class HeatmapCell(
 data class HistoryUiState(
     val cells: List<HeatmapCell> = emptyList(),
     val logsDesc: List<DailyLogEntity> = emptyList(),
-    val currentDayNumber: Int = 1
+    val logsAsc: List<DailyLogEntity> = emptyList(),
+    val latestLog: DailyLogEntity? = null,
+    val programStartDate: String = "",
+    val currentDayNumber: Int = 1,
+    val reduceMotion: Boolean = false
 )
 
 class HistoryViewModel(application: Application) : AndroidViewModel(application) {
@@ -41,7 +45,11 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         val programStart = runCatching { LocalDate.parse(timerState.programStartDate) }.getOrElse { today }
         val currentDayNumber = LogicalDayClock.dayNumberFor(programStart, today)
 
-        val logByDate = logsDesc.associateBy { it.logicalDate }
+        val scopedLogsDesc = logsDesc.filter { log ->
+            runCatching { !LocalDate.parse(log.logicalDate).isBefore(programStart) }.getOrDefault(true)
+        }
+        val scopedLogsAsc = scopedLogsDesc.sortedBy { it.logicalDate }
+        val logByDate = scopedLogsDesc.associateBy { it.logicalDate }
         val cells = (1..LogicalDayClock.TOTAL_PROGRAM_DAYS).map { dayIndex ->
             val date = programStart.plusDays((dayIndex - 1).toLong())
             val dateStr = date.toString()
@@ -56,8 +64,12 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
 
         HistoryUiState(
             cells = cells,
-            logsDesc = logsDesc,
-            currentDayNumber = currentDayNumber
+            logsDesc = scopedLogsDesc,
+            logsAsc = scopedLogsAsc,
+            latestLog = scopedLogsDesc.firstOrNull(),
+            programStartDate = programStart.toString(),
+            currentDayNumber = currentDayNumber,
+            reduceMotion = timerState.reduceMotionOverride
         )
     }.stateIn(
         scope = viewModelScope,

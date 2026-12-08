@@ -59,14 +59,34 @@ fun HistoryScreen(
         item {
             Column {
                 Text(
-                    text = "180 Days",
+                    text = "180 Days & Graphs",
                     style = MaterialTheme.typography.headlineMedium,
                     color = M6Colors.BoneText
                 )
                 Text(
-                    text = "Tap any active or past day to inspect all 5 pillars.",
+                    text = if (state.programStartDate.isNotBlank()) {
+                        "Day 1 started ${state.programStartDate} • Trends & 180-day heatmap"
+                    } else {
+                        "Tap any active day or metric point to inspect."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = M6Colors.MutedSilver
+                )
+            }
+        }
+
+        item {
+            HistoryProgressGraphCard(
+                logsAsc = state.logsAsc,
+                reduceMotion = state.reduceMotion
+            )
+        }
+
+        if (state.latestLog != null) {
+            item {
+                LatestDayPillarBarsCard(
+                    latestLog = state.latestLog,
+                    reduceMotion = state.reduceMotion
                 )
             }
         }
@@ -236,7 +256,7 @@ private fun DailyLogRowCard(
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Study ${formatMinutesCompact(studyMin)}/${formatMinutesCompact(log.studyTargetMinutes)} • Walk ${walkMin}m (${log.walkSteps} st) • ₹${log.earningLoggedInr}/${log.earningTargetInr}",
+            text = "Study ${formatMinutesCompact(studyMin)} • Walk ${walkMin}m • ₹${log.earningLoggedInr} • Sleep ${formatMinutesCompact(log.sleepDurationMinutes.toInt())}",
             style = MonoTabularStyle.copy(fontSize = 12.sp),
             color = M6Colors.MutedSilver
         )
